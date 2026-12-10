@@ -23,7 +23,9 @@ Route::prefix('admin')->group(function () {
     });
 
     Route::middleware(['auth.custom', DefaultAdminData::class])->group(function () {
-        Route::get('/live-update', LiveUpdateController::class)->name('admin.live-update');
+        Route::get('/live-update', LiveUpdateController::class)
+            ->withoutMiddleware(DefaultAdminData::class)
+            ->name('admin.live-update');
         Route::get('/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
 
         Route::get('/profile', [AccountController::class, 'index'])->name('admin.profile');
@@ -53,6 +55,7 @@ Route::prefix('admin')->group(function () {
             Route::post('/product/add', [ProductController::class, 'AddProduct'])->name('admin.product.index');
 
             Route::get('/products', [ProductController::class, 'index'])->name('admin.products.index');
+            Route::get('/products/{product}/edit-form', [ProductController::class, 'editForm'])->name('admin.product.edit-form');
 
             Route::post('/product/update', [ProductController::class, 'UpdateProduct'])->name('admin.product.update');
             Route::post('/product/delete', [ProductController::class, 'DeleteProduct'])->name('admin.product.delete');

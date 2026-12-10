@@ -17,6 +17,11 @@ class AdminAuthController extends Controller
         $request->validate([
             'email' => 'required|email',
             'password' => 'required|min:6',
+        ], [
+            'email.required' => 'Nhập email của bạn.',
+            'email.email' => 'Nhập địa chỉ email hợp lệ.',
+            'password.required' => 'Nhập mật khẩu của bạn.',
+            'password.min' => 'Mật khẩu cần ít nhất 6 ký tự.',
         ]);
         if (Auth::guard('admin')->attempt(['email' => $request->email, 'password' => $request->password])) {
             $user = Auth::guard('admin')->user();
@@ -26,18 +31,16 @@ class AdminAuthController extends Controller
                 $request->session()->regenerate();
                 return redirect()->intended(route('admin.dashboard'))->with('toastr', [
                     'type' => 'success',
-                    'message' => 'Đăng nhập admin thành công',
+                    'message' => 'Đăng nhập thành công',
                 ]);
             }
             Auth::guard('admin')->logout();
-            return back()->with('toastr', [
-                'type' => 'error',
-                'message' => 'Bạn không có quyền truy cập admin',
+            return back()->onlyInput('email')->withErrors([
+                'email' => 'Tài khoản này không có quyền quản trị. Hãy dùng tài khoản khác.',
             ]);
         }
-        return back()->withInput()->with('toastr', [
-            'type' => 'error',
-            'message' => 'Email hoặc mật khẩu không đúng',
+        return back()->onlyInput('email')->withErrors([
+            'password' => 'Email hoặc mật khẩu không đúng. Kiểm tra email và nhập lại mật khẩu.',
         ]);
     }
     public function Logout(Request $request)
@@ -47,7 +50,7 @@ class AdminAuthController extends Controller
         $request->session()->regenerateToken();
         return redirect()->route('admin.login')->with('toastr', [
             'type' => 'success',
-            'message' => 'Đăng xuất admin thành công',
+            'message' => 'Đã đăng xuất',
         ]);
     }
 }

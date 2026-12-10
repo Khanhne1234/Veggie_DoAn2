@@ -43,6 +43,13 @@ class Product extends Model
         return $this->hasMany(Review::class);
     }
 
+    public function scopeWithCardData($query)
+    {
+        return $query->with(['firstImage', 'category'])
+            ->withAvg('reviews', 'rating')
+            ->withCount('reviews');
+    }
+
     public function getAverageRatingAttribute()
     {
         return $this->reviews()->avg('rating') ?? 0;

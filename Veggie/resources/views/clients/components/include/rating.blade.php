@@ -1,16 +1,22 @@
 @if (!empty($product))
+    @php
+        $rating = array_key_exists('reviews_avg_rating', $product->getAttributes())
+            ? ($product->reviews_avg_rating ?? 0)
+            : $product->average_rating;
+        $reviewCount = $product->reviews_count ?? $product->reviews->count();
+    @endphp
     <ul>
         @for ($i = 1; $i <= 5; $i++)
-            @if ($i <= floor($product->average_rating))
+            @if ($i <= floor($rating))
                 <li><a href="javascript:void(0)"><i class="fas fa-star"></i></a></li>
-            @elseif ($i == ceil($product->average_rating) && $product->average_rating - floor($product->average_rating) >= 0.5)
+            @elseif ($i == ceil($rating) && $rating - floor($rating) >= 0.5)
                 <li><a href="javascript:void(0)"><i class="fas fa-star-half-alt"></i></a></li>
             @else
                 <li><a href="javascript:void(0)"><i class="far fa-star"></i></a></li>
             @endif
         @endfor
         <li class="review-total"> <a href="javascript:void(0)"> (
-                {{ $product->reviews->count() }} Đánh giá )</a></li>
+                {{ $reviewCount }} Đánh giá )</a></li>
     </ul>
 @else
     <ul>

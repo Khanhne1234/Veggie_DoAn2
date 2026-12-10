@@ -5,7 +5,7 @@
     <meta http-equiv='X-UA-Compatible' content='IE=edge'>
     <meta name='viewport' content='width=device-width, initial-scale=1'>
     <meta name='theme-color' content='#2f7d4a'>
-    <title>Đăng nhập quản trị - Veggie Shop</title>
+    <title>Đăng nhập quản trị - Broccoli Shop</title>
     <link rel="icon" type="image/png" href="{{ asset('assets/clients/img/favicon.png') }}">
     <link href="{{ asset('assets/admin/vendors/font-awesome/css/font-awesome.min.css') }}" rel="stylesheet">
     <link href="{{ asset('assets/admin/css/login.css') }}" rel="stylesheet">
@@ -15,27 +15,29 @@
 <body class="admin-login-page">
     <main class="auth-page">
         <div class="auth-shell">
+            <header class="brand-panel">
+                <div class="brand">
+                    <span class="brand-mark" aria-hidden="true"><i class="fa fa-leaf"></i></span>
+                    <strong>Broccoli Shop</strong>
+                </div>
+            </header>
             <section class="auth-panel" aria-labelledby="login-title">
                 <div class="auth-panel-inner">
-                    <a class="brand" href="{{ route('home') }}" aria-label="Về trang chủ Broccoli Shop">
-                        <span class="brand-mark" aria-hidden="true"><i class="fa fa-leaf"></i></span>
-                        <strong>Broccoli Shop</strong>
-                    </a>
                     <div class="auth-heading">
                         <h1 id="login-title">Đăng nhập quản trị</h1>
-                        <p>Chào mừng bạn quay lại</p>
                     </div>
                     <form class="auth-form" action="{{ route('admin.login.post') }}" method="POST"
-                        id="admin-login-form">
+                        id="admin-login-form" novalidate>
                         @csrf
                         <div class="form-group">
                             <label for="email">Email</label>
                             <div class="input-wrap @error('email') has-error @enderror">
                                 <input id="email" type="email" name="email" value="{{ old('email') }}"
-                                    placeholder="admin@example.com" autocomplete="username" required autofocus>
+                                    autocomplete="username" required @if (!$errors->has('password') || $errors->has('email')) autofocus @endif
+                                    @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
                             </div>
                             @error('email')
-                                <span class="field-error" role="alert">
+                                <span class="field-error" id="email-error" role="alert">
                                     <i class="fa fa-exclamation-circle"></i> {{ $message }}
                                 </span>
                             @enderror
@@ -43,15 +45,16 @@
                         <div class="form-group">
                             <label for="password">Mật khẩu</label>
                             <div class="input-wrap @error('password') has-error @enderror">
-                                <input id="password" type="password" name="password" placeholder="Nhập mật khẩu"
-                                    autocomplete="current-password" minlength="6" required>
+                                <input id="password" type="password" name="password" autocomplete="current-password" minlength="6" required
+                                    @if ($errors->has('password') && !$errors->has('email')) autofocus @endif
+                                    @error('password') aria-invalid="true" aria-describedby="password-error" @enderror>
                                 <button class="password-toggle" type="button" aria-label="Hiện mật khẩu"
-                                    aria-pressed="false" data-password-toggle>
+                                    aria-controls="password" data-password-toggle>
                                     <i class="fa fa-eye" aria-hidden="true"></i>
                                 </button>
                             </div>
                             @error('password')
-                                <span class="field-error" role="alert">
+                                <span class="field-error" id="password-error" role="alert">
                                     <i class="fa fa-exclamation-circle"></i> {{ $message }}
                                 </span>
                             @enderror
@@ -85,9 +88,7 @@
                 const isVisible = passwordInput.type === 'text';
                 passwordInput.type = isVisible ? 'password' : 'text';
                 this.setAttribute('aria-label', isVisible ? 'Hiện mật khẩu' : 'Ẩn mật khẩu');
-                this.setAttribute('aria-pressed', String(!isVisible));
                 this.querySelector('i').className = isVisible ? 'fa fa-eye' : 'fa fa-eye-slash';
-                passwordInput.focus();
             });
 
             loginForm.addEventListener('submit', function () {

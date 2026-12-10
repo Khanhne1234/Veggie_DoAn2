@@ -8,7 +8,7 @@
         <div class="">
             <div class="page-title">
                 <div class="title_left">
-                    <h3>Quản lí đơn hàng <small>Danh sách tât cả đơn hàng</small></h3>
+                    <h3>Quản lí đơn hàng <small>Danh sách tất cả đơn hàng</small></h3>
                 </div>
             </div>
             <div class="clearfix"></div>
@@ -38,6 +38,8 @@
                                                         <p class="text-muted font-13 m-b-30">
                                                             Trang quản lí đơn hàng cho phép admin theo dõi và quản lí các
                                                             đơn hàng.
+                                                            Mỗi đơn hàng sẽ có một trạng thái cụ thể, giúp admin dễ dàng
+                                                            quản lý và cập nhật.
                                                             Các đơn hàng được tổ chức theo từng trạng thái, giúp khách hàng
                                                             dễ dàng theo dõi và lựa chọn.
                                                             Dữ liệu được hiển thị dưới dang bảng, hỗ trợ tìm kiếm, sắp xếp

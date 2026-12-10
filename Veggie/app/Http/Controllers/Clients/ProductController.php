@@ -19,7 +19,7 @@ class ProductController extends Controller
         $categories = Category::with('products')->get();
         // Try to get in_stock products, fallback to all products
         // Keep sold-out products discoverable so customers can see their stock status.
-        $query = Product::with('firstImage');
+        $query = Product::withCardData();
 
         if (request()->has('category_id') && !empty(request('category_id'))) {
             $query->where('category_id', request('category_id'));
@@ -27,15 +27,14 @@ class ProductController extends Controller
 
         $products = $query->paginate(9);
 
-        $productsHightRate = Product::withAvg('reviews', 'rating')
-            ->with(['reviews', 'firstImage'])
+        $productsHightRate = Product::withCardData()
             ->orderBy('reviews_avg_rating', 'desc')
             ->limit(2)
             ->get();
 
         // Fallback if no in_stock products found
         if ($products->isEmpty() && $products->total() == 0) {
-            $fallbackQuery = Product::with('firstImage');
+            $fallbackQuery = Product::withCardData();
             if (request()->has('category_id') && !empty(request('category_id'))) {
                 $fallbackQuery->where('category_id', request('category_id'));
             }
@@ -45,7 +44,7 @@ class ProductController extends Controller
     }
     public function filter(Request $request)
     {
-        $query = Product::with('firstImage');
+        $query = Product::withCardData();
 
         // Optionally filter by status if needed
         // $query->where('status', 'in_stock');
@@ -91,7 +90,7 @@ class ProductController extends Controller
             : asset('storage/uploads/products/default_product.webp');
 
         //Get product in the same category
-        $relatedProducts = Product::with('firstImage')->where('category_id', $product->category_id)
+        $relatedProducts = Product::withCardData()->where('category_id', $product->category_id)
             ->where('id', '!=', $product->id) // Exclude current product
             ->take(6)
             ->get();

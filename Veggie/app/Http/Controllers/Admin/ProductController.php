@@ -59,9 +59,15 @@ class ProductController extends Controller
     }
     public function index()
     {
-        $products = Product::with('category', 'images')->get();
+        $products = Product::with('category', 'firstImage')->get();
+        return view('admin.pages.product', compact('products'));
+    }
+
+    public function editForm(Product $product)
+    {
+        $product->load('images');
         $categories = Category::all();
-        return view('admin.pages.product', compact('products', 'categories'));
+        return view('admin.partials.product-edit-modal', compact('product', 'categories'));
     }
     public function UpdateProduct(Request $request)
     {

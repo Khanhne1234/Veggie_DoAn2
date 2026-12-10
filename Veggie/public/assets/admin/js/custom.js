@@ -230,7 +230,23 @@ $(document).ready(function () {
         }
     });
     //Update Product
-    $(".product-image").change(function (e) {
+    let openingProduct = false;
+    $(document).on('click', '.btn-update-product', async function (event) {
+        event.preventDefault();
+        if (openingProduct) return;
+        openingProduct = true;
+        try {
+            const html = await $.get(this.href);
+            const modal = $(html).filter('.modal');
+            if (!modal.length) throw new Error('Missing product form');
+            modal.appendTo('body').one('hidden.bs.modal', () => modal.remove()).modal('show');
+        } catch {
+            toastr.error('Không tải được biểu mẫu sản phẩm. Vui lòng thử lại.');
+        } finally {
+            openingProduct = false;
+        }
+    });
+    $(document).on('change', '.product-image', function (e) {
         let file = e.target.files;
         let productId = $(this).data("id");
         let previewContainer = $(".image-preview-container-" + productId);
@@ -295,7 +311,7 @@ $(document).ready(function () {
                         <td>${product.unit}</td>
                         <td>${product.status}</td>
                         <td>
-                             <a class="btn btn-app btn-update-product" data-toggle="modal" data-target="#modalUpdate-${productId}">
+                             <a class="btn btn-app btn-update-product" href="${$('#product-row-' + productId).find('.btn-update-product').attr('href')}">
                                 <i class="fa fa-edit"></i>
                                 Chỉnh sửa
                             </a>
@@ -468,7 +484,9 @@ $(document).ready(function () {
     * *Management Contacts
     * **************************/
     // Tắt cảnh báo version check của CKEditor
-    CKEDITOR.config.versionCheck = false;
+    if (window.CKEDITOR) {
+        CKEDITOR.config.versionCheck = false;
+    }
     // Ghi đè handler compose từ custom.min.js để dùng callback slideToggle
     $('#compose, .compose-close').off('click').on('click', function () {
         $('.compose').slideToggle(400, function () {

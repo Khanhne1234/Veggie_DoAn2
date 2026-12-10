@@ -8,7 +8,7 @@
         <div class="">
             <div class="page-title">
                 <div class="title_left">
-                    <h3>Quản lí danh mục <small>Danh sách tât cả danh mục</small></h3>
+                    <h3>Quản lí danh mục <small>Danh sách tất cả danh mục</small></h3>
                 </div>
             </div>
             <div class="clearfix"></div>

@@ -21,17 +21,9 @@
     <!-- iCheck -->
     <link href="{{ asset('assets/admin/vendors/iCheck/skins/flat/green.css') }}" rel="stylesheet">
 
-    <!-- bootstrap-progressbar -->
-    <link href="{{ asset('assets/admin/vendors/bootstrap-progressbar/css/bootstrap-progressbar-3.3.4.min.css') }}"
-        rel="stylesheet">
-    <!-- JQVMap -->
-    <link href="{{ asset('assets/admin/vendors/jqvmap/dist/jqvmap.min.css') }}" rel="stylesheet" />
-    <!-- bootstrap-daterangepicker -->
-    <link href="{{ asset('assets/admin/vendors/bootstrap-daterangepicker/daterangepicker.css') }}" rel="stylesheet">
 
     <!-- Toastr CSS -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css"
-        crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="{{ asset('vendor/flasher/toastr.min.css') }}">
 
 
     <!-- Datatables -->
@@ -82,39 +74,14 @@
     <script src="{{ asset('assets/admin/vendors/fastclick/lib/fastclick.js') }}"></script>
     <!-- NProgress -->
     <script src="{{ asset('assets/admin/vendors/nprogress/nprogress.js') }}"></script>
-    <!-- Chart.js -->
-    <script src="{{ asset('assets/admin/vendors/Chart.js/dist/Chart.min.js') }}"></script>
-    <!-- gauge.js -->
-    <script src="{{ asset('assets/admin/vendors/gauge.js/dist/gauge.min.js') }}"></script>
-    <!-- bootstrap-progressbar -->
-    <script src="{{ asset('assets/admin/vendors/bootstrap-progressbar/bootstrap-progressbar.min.js') }}"></script>
-    <!-- iCheck -->
+    @if (request()->routeIs('admin.dashboard'))
+        <script src="{{ asset('assets/admin/vendors/Chart.js/dist/Chart.min.js') }}"></script>
+    @endif
     <script src="{{ asset('assets/admin/vendors/iCheck/icheck.min.js') }}"></script>
-    <!-- Skycons -->
-    <script src="{{ asset('assets/admin/vendors/skycons/skycons.js') }}"></script>
-    <!-- Flot -->
-    <script src="{{ asset('assets/admin/vendors/Flot/jquery.flot.js') }}"></script>
-    <script src="{{ asset('assets/admin/vendors/Flot/jquery.flot.pie.js') }}"></script>
-    <script src="{{ asset('assets/admin/vendors/Flot/jquery.flot.time.js') }}"></script>
-    <script src="{{ asset('assets/admin/vendors/Flot/jquery.flot.stack.js') }}"></script>
-    <script src="{{ asset('assets/admin/vendors/Flot/jquery.flot.resize.js') }}"></script>
-    <!-- Flot plugins -->
-    <script src="{{ asset('assets/admin/vendors/flot.orderbars/js/jquery.flot.orderBars.js') }}"></script>
-    <script src="{{ asset('assets/admin/vendors/flot-spline/js/jquery.flot.spline.min.js') }}"></script>
-    <script src="{{ asset('assets/admin/vendors/flot.curvedlines/curvedLines.js') }}"></script>
-    <!-- DateJS -->
-    <script src="{{ asset('assets/admin/vendors/DateJS/build/date.js') }}"></script>
-    <!-- JQVMap -->
-    <script src="{{ asset('assets/admin/vendors/jqvmap/dist/jquery.vmap.js') }}"></script>
-    <script src="{{ asset('assets/admin/vendors/jqvmap/dist/maps/jquery.vmap.world.js') }}"></script>
-    <script src="{{ asset('assets/admin/vendors/jqvmap/examples/js/jquery.vmap.sampledata.js') }}"></script>
-    <!-- bootstrap-daterangepicker -->
-    <script src="{{ asset('assets/admin/vendors/moment/min/moment.min.js') }}"></script>
-    <script src="{{ asset('assets/admin/vendors/bootstrap-daterangepicker/daterangepicker.js') }}"></script>
+    <script src="{{ asset('assets/admin/vendors/bootstrap-progressbar/bootstrap-progressbar.min.js') }}"></script>
 
     <!-- Toastr JS -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js" crossorigin="anonymous"
-        referrerpolicy="no-referrer"></script>
+    <script src="{{ asset('vendor/flasher/toastr.min.js') }}"></script>
 
     @if (in_array(Route::currentRouteName(), $dataTableRoutes))
         <!-- Datatables -->
@@ -134,10 +101,9 @@
         <script src="{{ asset('assets/admin/vendors/pdfmake/build/pdfmake.min.js') }}"></script>
         <script src="{{ asset('assets/admin/vendors/pdfmake/build/vfs_fonts.js') }}"></script>
     @endif
-    <!-- CKEditor (phiên bản miễn phí 4.22.1) -->
-    <script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
-
-    
+    @if (request()->routeIs('admin.contacts.index'))
+        <script src="https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js"></script>
+    @endif
     <!-- Custom Theme Scripts -->
     <script src="{{ asset('assets/admin/build/js/custom.js') }}"></script>
     <script src="{{ asset('assets/admin/js/custom.js') }}"></script>
