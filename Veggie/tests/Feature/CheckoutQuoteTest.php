@@ -94,6 +94,98 @@ class CheckoutQuoteTest extends TestCase
         $this->assertInventoryCartQuantity($product, 2, $customer);
     }
 
+    public function test_cash_checkout_requires_a_current_quote_after_price_changes(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $product = $this->createInventoryProduct(5, 20000);
+        $this->putInventoryCart($product, 1, $customer);
+
+        $this->actingAs($customer)->post('/checkout', [
+            'address_id' => $address->id,
+            'payment_method' => 'cash',
+        ])->assertSessionHasErrors('quote');
+
+        $this->postJson('/checkout/quote', ['address_id' => $address->id])->assertOk();
+        $product->update(['price' => 25000]);
+        $this->post('/checkout', [
+            'address_id' => $address->id,
+            'payment_method' => 'cash',
+        ])->assertSessionHasErrors('quote');
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertInventoryCartQuantity($product, 1, $customer);
+
+        $this->postJson('/checkout/quote', ['address_id' => $address->id])->assertOk();
+        $this->post('/checkout', [
+            'address_id' => $address->id,
+            'payment_method' => 'cash',
+        ])->assertRedirect(route('account'));
+        $this->assertDatabaseHas('orders', ['user_id' => $customer->id, 'total_price' => 40000]);
+    }
+
+    public function test_removing_a_discount_requotes_and_places_order_without_using_it(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $product = $this->createInventoryProduct(5, 20000);
+        $this->putInventoryCart($product, 2, $customer);
+        $discount = $this->discount($customer->id);
+        config(['shipping.default_fee' => 15000, 'shipping.city_fees' => []]);
+
+        $this->actingAs($customer)->postJson('/checkout/quote', [
+            'address_id' => $address->id, 'discount_code' => 'SAVE10',
+        ])->assertOk()->assertJsonPath('total', 45000);
+
+        $this->postJson('/checkout/quote', [
+            'address_id' => $address->id, 'discount_code' => '',
+        ])->assertOk()->assertJsonPath('discount_amount', 0)->assertJsonPath('total', 55000);
+
+        $this->post('/checkout', [
+            'address_id' => $address->id, 'payment_method' => 'cash', 'discount_code' => '',
+        ])->assertRedirect(route('account'));
+        $this->assertDatabaseHas('orders', [
+            'user_id' => $customer->id, 'discount_code' => null,
+            'discount_amount' => 0, 'total_price' => 55000,
+        ]);
+        $this->assertSame(0, $discount->fresh()->used_count);
+    }
+
+    public function test_cash_checkout_requires_requote_when_shipping_fee_changes(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $product = $this->createInventoryProduct();
+        $this->putInventoryCart($product, 1, $customer);
+        config(['shipping.default_fee' => 15000, 'shipping.city_fees' => []]);
+
+        $this->actingAs($customer)->postJson('/checkout/quote', ['address_id' => $address->id])->assertOk();
+        config(['shipping.default_fee' => 25000]);
+        $this->post('/checkout', [
+            'address_id' => $address->id,
+            'payment_method' => 'cash',
+        ])->assertSessionHasErrors('quote');
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertInventoryCartQuantity($product, 1, $customer);
+    }
+
+    public function test_cash_checkout_rejects_a_different_address_than_the_one_quoted(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $otherAddress = $this->createInventoryAddress($customer);
+        $product = $this->createInventoryProduct();
+        $this->putInventoryCart($product, 1, $customer);
+
+        $this->actingAs($customer)->postJson('/checkout/quote', ['address_id' => $address->id])->assertOk();
+        $this->post('/checkout', [
+            'address_id' => $otherAddress->id,
+            'payment_method' => 'cash',
+        ])->assertSessionHasErrors('quote');
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertInventoryCartQuantity($product, 1, $customer);
+    }
+
     private function discount(int $creatorId): DiscountCode
     {
         return DiscountCode::create([

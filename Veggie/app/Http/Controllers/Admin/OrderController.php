@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Order;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\DB;
 use App\Mail\InvoiceMail;
 
 class OrderController extends Controller
@@ -19,9 +20,17 @@ class OrderController extends Controller
     public function confirm(Request $request)
     {
         try {
-            $order = Order::findOrFail($request->id);
-            $order->status = 'processing';
-            $order->save();
+            $updated = DB::transaction(function () use ($request) {
+                $order = Order::lockForUpdate()->findOrFail($request->id);
+                if ($order->status !== 'pending') {
+                    return false;
+                }
+                $order->update(['status' => 'processing']);
+                return true;
+            });
+            if (!$updated) {
+                return response()->json(['success' => false, 'message' => 'Chỉ có thể xác nhận đơn hàng đang chờ xử lý.'], 409);
+            }
             return response()->json([
                 'success' => true,
                 'message' => 'Xác nhận đơn hàng thành công'
@@ -62,23 +71,21 @@ class OrderController extends Controller
     }
     public function cancelOrder(Request $request)
     {
-        $id = $request->id;
-        $order = Order::findOrFail($id);
-        if ($order) {
-            foreach ($order->orderItems as $item) {
-                //Update product stock
-                $item->product->increment('stock', $item->quantity);
+        $cancelled = DB::transaction(function () use ($request) {
+            $order = Order::lockForUpdate()->findOrFail($request->id);
+            if (!in_array($order->status, ['pending', 'processing'], true)) {
+                return false;
             }
-            $order->status = 'canceled';
-            $order->save();
-            return response()->json([
-                'success' => true,
-                'message' => 'Hủy đơn hàng thành công'
-            ]);
+            foreach ($order->orderItems()->orderBy('product_id')->get() as $item) {
+                $item->product()->increment('stock', $item->quantity);
+            }
+            $order->update(['status' => 'canceled']);
+            return true;
+        });
+
+        if (!$cancelled) {
+            return response()->json(['success' => false, 'message' => 'Không thể hủy đơn hàng đã hoàn tất hoặc đã hủy.'], 409);
         }
-        return response()->json([
-            'success' => false,
-            'message' => 'Đã có lỗi xảy ra'
-        ]);
+        return response()->json(['success' => true, 'message' => 'Hủy đơn hàng thành công']);
     }
 }

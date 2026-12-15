@@ -90,64 +90,67 @@
                                         </div>
 
                                         <div class="tab-pane fade {{ request('return_to') === 'checkout' ? 'active show' : '' }}" id="liton_tab_addresses">
-                                            <div class="ltn__myaccount-tab-content-inner">
+                                            <div class="ltn__myaccount-tab-content-inner address-book">
                                                 @if (request('return_to') === 'checkout')
                                                     <a href="{{ route('checkout') }}" class="btn btn-outline-secondary mb-3">Quay lại thanh toán</a>
                                                 @endif
-                                                <p>Các địa chỉ sau sẽ được sử dụng mặc định trên trang thanh toán.</p>
-                                                <div class="table-responsive">
-                                                    <table class="table">
-                                                        <thead>
-                                                            <tr>
-                                                                <th>Tên người nhận</th>
-                                                                <th>Địa chỉ</th>
-                                                                <th>Thành phố</th>
-                                                                <th>Số điện thoại</th>
-                                                                <th>Mặc định</th>
-                                                                <th>Hành động</th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            @foreach ($addresses as $address)
-                                                                <tr>
-                                                                    <td>{{ $address->full_name }}</td>
-                                                                    <td>{{ $address->address }}</td>
-                                                                    <td>{{ $address->city }}</td>
-                                                                    <td>{{ $address->phone }}</td>
-                                                                    <td>
-                                                                        @if ($address->default)
-                                                                            <span class="badge bg-success">Mặc định</span>
-                                                                        @else
-                                                                            <form
-                                                                                action="{{ route('account.address.update', ['id' => $address->id]) }}"
-                                                                                method="POST" class="d-inline">
-                                                                                @csrf
-                                                                                @method('PUT')
-                                                                                <button type="submit"
-                                                                                    class="btn btn-sm btn-primary">Đặt làm
-                                                                                    mặc định</button>
-                                                                            </form>
-                                                                        @endif
-                                                                    </td>
-                                                                    <td>
+                                                <div class="address-book__heading">
+                                                    <div>
+                                                        <h3>Địa chỉ giao hàng</h3>
+                                                        <p>Quản lý địa chỉ nhận hàng của bạn</p>
+                                                    </div>
+                                                    <button type="button" class="address-book__add"
+                                                        data-address-add data-bs-toggle="modal" data-bs-target="#addAddressModal">Thêm địa chỉ</button>
+                                                </div>
+                                                <div class="address-book__list">
+                                                    @forelse ($addresses as $address)
+                                                        <article class="address-card">
+                                                            <div class="address-card__body">
+                                                                <div class="address-card__identity">
+                                                                    <strong>{{ $address->full_name }}</strong>
+                                                                    @if ($address->default)
+                                                                        <span class="address-card__default">Mặc định</span>
+                                                                    @endif
+                                                                </div>
+                                                                <p class="address-card__phone">{{ $address->phone }}</p>
+                                                                <p class="address-card__address">{{ $address->address }}{{ $address->city ? ', ' . $address->city : '' }}</p>
+                                                            </div>
+                                                            <div class="address-card__actions">
+                                                                <div class="address-card__links">
+                                                                        <button type="button" class="address-card__edit"
+                                                                            data-address-edit data-bs-toggle="modal" data-bs-target="#addAddressModal"
+                                                                            data-url="{{ route('account.address.details', ['id' => $address->id]) }}"
+                                                                            data-id="{{ $address->id }}"
+                                                                            data-name="{{ $address->full_name }}" data-phone="{{ $address->phone }}"
+                                                                            data-street="{{ $address->street_address ?? '' }}"
+                                                                            data-legacy="{{ $address->street_address ? '' : $address->address . ', ' . $address->city }}"
+                                                                            data-version="{{ $address->location_version }}"
+                                                                            data-province="{{ $address->province_code }}"
+                                                                            data-district="{{ $address->district_code }}"
+                                                                            data-ward="{{ $address->ward_code }}"
+                                                                            data-default="{{ $address->default ? '1' : '0' }}">Sửa</button>
                                                                         <form
                                                                             action="{{ route('account.address.delete', ['id' => $address->id]) }}"
                                                                             method="POST" class="d-inline">
                                                                             @csrf
                                                                             @method('DELETE')
-                                                                            <button type="submit"
-                                                                                class="btn btn-sm btn-danger"
+                                                                                <button type="submit" class="address-card__delete"
                                                                                 onclick="return confirm('Bạn có chắc chắn muốn xóa địa chỉ này không?')">Xóa</button>
                                                                         </form>
-                                                                    </td>
-                                                                </tr>
-                                                            @endforeach
-                                                        </tbody>
-                                                    </table>
+                                                                </div>
+                                                                @unless ($address->default)
+                                                                    <form action="{{ route('account.address.update', ['id' => $address->id]) }}" method="POST">
+                                                                        @csrf
+                                                                        @method('PUT')
+                                                                        <button type="submit" class="address-card__set-default">Đặt làm mặc định</button>
+                                                                    </form>
+                                                                @endunless
+                                                            </div>
+                                                        </article>
+                                                    @empty
+                                                        <p class="address-book__empty">Bạn chưa có địa chỉ giao hàng.</p>
+                                                    @endforelse
                                                 </div>
-                                                <button type="button" class="btn theme-btn-1 btn-effect-1 mt-3"
-                                                    data-bs-toggle="modal" data-bs-target="#addAddressModal">Thêm địa
-                                                    chỉ mới</button>
                                             </div>
                                         </div>
 
@@ -250,55 +253,55 @@
                                         </div>
 
                                         <!-- Modal -->
-                                        <div class="modal fade" id="addAddressModal" tabindex="-1"
+                                        <div class="modal fade address-modal" id="addAddressModal" tabindex="-1"
                                             aria-labelledby="addAddressModalLabel" aria-hidden="true">
                                             <div class="modal-dialog">
                                                 <div class="modal-content">
                                                     <div class="modal-header">
-                                                        <h5 class="modal-title" id="addAddressModalLabel">Thêm địa chỉ mới
+                                                        <h5 class="modal-title" id="addAddressModalLabel" data-address-title>Thêm địa chỉ mới
                                                         </h5>
                                                         <button type="button" class="btn-close" data-bs-dismiss="modal"
                                                             aria-label="Close"></button>
                                                     </div>
                                                     <div class="modal-body">
                                                         <form action="{{ route('account.address.add') }}" method="POST"
-                                                            id="addAddressForm">
+                                                            id="addAddressForm" class="address-form" data-address-form>
                                                             @csrf
+                                                            <input type="hidden" name="_method" value="POST" data-address-method>
+                                                            <input type="hidden" name="address_id" data-address-id>
                                                             @if (request('return_to') === 'checkout')
                                                                 <input type="hidden" name="return_to" value="checkout">
                                                             @endif
-                                                            <div class="mb-3">
-                                                                <label for="full_name" class="form-label">Tên người
-                                                                    dùng:</label>
-                                                                <input type="text" class="form-control" id="full_name"
-                                                                    name="full_name" required>
+                                                            <div class="address-modal__contact">
+                                                                <div>
+                                                                    <label for="full_name" class="form-label">Họ và tên người nhận</label>
+                                                                    <input type="text" class="form-control" id="full_name"
+                                                                        name="full_name" autocomplete="name" maxlength="255" required>
+                                                                </div>
+                                                                <div>
+                                                                    <label for="phone" class="form-label">Số điện thoại</label>
+                                                                    <input type="tel" class="form-control" id="phone"
+                                                                        name="phone" autocomplete="tel" maxlength="20" required>
+                                                                </div>
                                                             </div>
+                                                            @include('clients.partials.address-location-fields', ['prefix' => 'account'])
                                                             <div class="mb-3">
-                                                                <label for="address" class="form-label">Địa chỉ:</label>
+                                                                <label for="address" class="form-label">Số nhà, tên đường</label>
                                                                 <input type="text" class="form-control" id="address"
-                                                                    name="address" required>
+                                                                    name="address" required maxlength="255">
+                                                                <p data-address-legacy class="text-muted"></p>
                                                             </div>
-                                                            <div class="mb-3">
-                                                                <label for="city" class="form-label">Thành
-                                                                    phố:</label>
-                                                                <input type="text" class="form-control" id="city"
-                                                                    name="city" required>
-                                                            </div>
-                                                            <div class="mb-3">
-                                                                <label for="phone" class="form-label">Số điện
-                                                                    thoại:</label>
-                                                                <input type="text" class="form-control" id="phone"
-                                                                    name="phone" required>
-                                                            </div>
-                                                            <div class="mb-3">
-                                                                <label for="default" class="form-label">Địa chỉ mặc
-                                                                    định:</label>
+                                                            <div class="mb-3" data-address-default>
                                                                 <input type="hidden" name="default" value="0">
                                                                 <input type="checkbox" class="form-check-input"
                                                                     id="default" name="default" value="1">
+                                                                <label for="default" class="form-label">Đặt làm địa chỉ mặc định</label>
                                                             </div>
-                                                            <button type="submit"
-                                                                class="btn theme-btn-1 btn-effect-1">Lưu thông tin</button>
+                                                            <p class="text-danger" data-address-error role="alert"></p>
+                                                            <div class="address-modal__actions">
+                                                                <button type="button" class="address-modal__cancel" data-bs-dismiss="modal">Hủy</button>
+                                                                <button type="submit" class="address-modal__save">Lưu địa chỉ</button>
+                                                            </div>
                                                         </form>
                                                     </div>
                                                 </div>
@@ -315,3 +318,7 @@
         </div>
         <!-- WISHLIST AREA END -->
     @endsection
+
+@push('scripts')
+    <script src="{{ asset('assets/clients/js/address-form.js') }}"></script>
+@endpush

@@ -318,113 +318,6 @@ $(document).ready(function () {
         });
     });
 
-    // add address form
-    $("#addAddressForm").submit(function (event) {
-        event.preventDefault(); // Ngăn chặn gửi form mặc định
-        let isValid = true;
-        const $form = $(this);
-        const $submitButton = $form.find('button[type="submit"]');
-        const originalButtonText = $submitButton.text();
-
-        //delete old error message
-        $form.find(".text-danger").remove();
-        let fullName = $form.find('input[name="full_name"]').val().trim();
-        let phone = $form.find('input[name="phone"]').val().trim();
-        let city = $form.find('input[name="city"]').val().trim();
-        let address = $form.find('input[name="address"]').val().trim();
-
-        if (fullName.length < 3) {
-            isValid = false;
-            $form
-                .find('input[name="full_name"]')
-                .after(
-                    '<div class="text-danger mt-1">Họ và tên phải có ít nhất 3 ký tự.</div>',
-                );
-        }
-        let phonePattern = /^\d{10,15}$/;
-        if (!phonePattern.test(phone)) {
-            isValid = false;
-            $form
-                .find('input[name="phone"]')
-                .after(
-                    '<div class="text-danger mt-1">Số điện thoại không hợp lệ.</div>',
-                );
-        }
-        if (!city) {
-            isValid = false;
-            $form
-                .find('input[name="city"]')
-                .after(
-                    '<div class="text-danger mt-1">Vui lòng nhập thành phố.</div>',
-                );
-        }
-        if (address.length < 5) {
-            isValid = false;
-            $form
-                .find('input[name="address"]')
-                .after(
-                    '<div class="text-danger mt-1">Địa chỉ phải có ít nhất 5 ký tự.</div>',
-                );
-        }
-
-        if (!isValid) {
-            return;
-        }
-
-        let formData = $form.serialize();
-        let urlAddAddress = $form.attr("action");
-
-        $.ajax({
-            url: urlAddAddress,
-            type: "POST",
-            data: formData,
-            beforeSend: function () {
-                $submitButton.text("Đang lưu...").attr("disabled", true);
-            },
-            success: function (response) {
-                if (response.success) {
-                    toastr.success(response.message, "Thành công", {
-                        timeOut: 3000,
-                        extendedTimeOut: 1000,
-                        closeButton: true,
-                        progressBar: true,
-                    });
-
-                    const modalElement =
-                        document.getElementById("addAddressModal");
-                    const modalInstance =
-                        bootstrap.Modal.getInstance(modalElement);
-                    if (modalInstance) {
-                        modalInstance.hide();
-                    }
-
-                    if (response.redirect_url) {
-                        window.location.assign(response.redirect_url);
-                    } else {
-                        setTimeout(function () {
-                            window.location.reload();
-                        }, 600);
-                    }
-                }
-            },
-            error: function (xhr) {
-                let message = "Lưu địa chỉ thất bại!";
-                if (xhr.responseJSON && xhr.responseJSON.message) {
-                    message = xhr.responseJSON.message;
-                }
-
-                toastr.error(message, "Lỗi", {
-                    timeOut: 5000,
-                    extendedTimeOut: 2000,
-                    closeButton: true,
-                    progressBar: true,
-                });
-            },
-            complete: function () {
-                $submitButton.text(originalButtonText).attr("disabled", false);
-            },
-        });
-    });
     /**********************************
      * *PAGE PRODUCT
      * **************************/
@@ -781,12 +674,12 @@ $(document).ready(function () {
             data: { address_id: addressId },
             success: function (response) {
                 if (response.success) {
-                    $('input[name="full_name"]').val(
+                    $('.ltn__checkout-single-content-info input[name="full_name"]').val(
                         response.address.full_name,
                     );
-                    $('input[name="phone"]').val(response.address.phone);
-                    $('input[name="address"]').val(response.address.address);
-                    $('input[name="city"]').val(response.address.city);
+                    $('.ltn__checkout-single-content-info input[name="phone"]').val(response.address.phone);
+                    $('.ltn__checkout-single-content-info input[name="address"]').val(response.address.address);
+                    $('.ltn__checkout-single-content-info input[name="city"]').val(response.address.city);
                     $('input[name="address_id"]').val(response.address.id);
                 } else {
                     toastr.error(response.message, "Lỗi", {});

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class OrderController extends Controller
 {
@@ -19,16 +20,18 @@ class OrderController extends Controller
 
     public function cancelOrder($id)
     {
-        $order = Order::where('id', $id)
-            ->where('user_id', Auth::id())
-            ->where('status', 'pending')
-            ->firstOrFail();
+        DB::transaction(function () use ($id) {
+            $order = Order::where('id', $id)
+                ->where('user_id', Auth::id())
+                ->lockForUpdate()
+                ->firstOrFail();
+            abort_unless($order->status === 'pending', 404);
 
-        foreach ($order->orderItems as $item) {
-            $item->product->increment('stock', $item->quantity);
-        }
-        //update order status to canceled
-        $order->update(['status' => 'cancelled']);
+            foreach ($order->orderItems()->orderBy('product_id')->get() as $item) {
+                $item->product()->increment('stock', $item->quantity);
+            }
+            $order->update(['status' => 'cancelled']);
+        });
         return redirect()->back()->with('toastr', [
             'type' => 'success',
             'message' => 'Đơn hàng đã được hủy thành công.'

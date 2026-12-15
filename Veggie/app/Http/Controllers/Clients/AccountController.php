@@ -6,10 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\ShippingAddress;
 use App\Models\Order;
 use App\Models\User;
+use App\Services\LocationDirectory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class AccountController extends Controller
 {
@@ -101,29 +105,20 @@ class AccountController extends Controller
         return redirect()->route('account')->with('success', 'Mật khẩu đã được đổi thành công.');
     }
 
-    public function addAddress(Request $request)
+    public function addAddress(Request $request, LocationDirectory $locations)
     {
-        $request->validate([
-            'full_name' => 'required|string|max:255',
-            'phone' => 'required|string|max:20',
-            'address' => 'required|string|max:255',
-            'city' => 'required|string|max:255',
-            'default' => 'nullable|boolean',
-            'return_to' => 'nullable|in:checkout',
-        ]);
+        $details = $this->validatedAddressDetails($request, $locations);
+        $address = DB::transaction(function () use ($request, $details) {
+            $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
+            if ($request->boolean('default')) {
+                ShippingAddress::where('user_id', $user->id)->update(['default' => false]);
+            }
 
-        //if the new address is set as default, update the order address default = 0
-        if ($request->boolean('default')) {
-            ShippingAddress::where('user_id', Auth::id())->update(['default' => false]);
-        }
-        $address = ShippingAddress::create([
-            'user_id' => Auth::id(),
-            'full_name' => $request->input('full_name'),
-            'phone' => $request->input('phone'),
-            'address' => $request->input('address'),
-            'city' => $request->input('city'),
-            'default' => $request->boolean('default'),
-        ]);
+            return ShippingAddress::create($details + [
+                'user_id' => $user->id,
+                'default' => $request->boolean('default'),
+            ]);
+        });
         return response()->json([
             'success' => true,
             'message' => 'Địa chỉ đã được thêm thành công.',
@@ -133,16 +128,97 @@ class AccountController extends Controller
         ]);
     }
 
+    private function validatedAddressDetails(Request $request, LocationDirectory $locations): array
+    {
+        $data = $request->validate([
+            'full_name' => 'required|string|max:255',
+            'phone' => 'required|string|max:20',
+            'address' => 'required|string|max:255',
+            'location_version' => ['required', Rule::in(['v1', 'v2']), Rule::in([config('locations.version', 'v2')])],
+            'province_code' => ['required', 'regex:/^\d{1,10}$/'],
+            'district_code' => ['nullable', 'required_if:location_version,v1', 'prohibited_if:location_version,v2', 'regex:/^\d{1,10}$/'],
+            'ward_code' => ['required', 'regex:/^\d{1,10}$/'],
+            'default' => 'nullable|boolean',
+            'return_to' => 'nullable|in:checkout',
+        ]);
+
+        $province = collect($locations->provinces($data['location_version']))->firstWhere('code', $data['province_code']);
+        if (!$province) {
+            throw ValidationException::withMessages(['province_code' => 'Tỉnh/thành phố không hợp lệ.']);
+        }
+        $district = null;
+        if ($data['location_version'] === 'v1') {
+            $district = collect($locations->districts($data['province_code']))->firstWhere('code', $data['district_code']);
+            if (!$district) {
+                throw ValidationException::withMessages(['district_code' => 'Quận/huyện không thuộc tỉnh/thành phố đã chọn.']);
+            }
+        }
+        $wardParent = $district ? $data['district_code'] : $data['province_code'];
+        $ward = collect($locations->wards($data['location_version'], $wardParent))->firstWhere('code', $data['ward_code']);
+        if (!$ward) {
+            throw ValidationException::withMessages(['ward_code' => 'Phường/xã không thuộc địa phương đã chọn.']);
+        }
+
+        $formattedAddress = implode(', ', array_filter(
+            [$data['address'], $ward['name'], $district['name'] ?? null],
+            fn ($part) => $part !== null && $part !== ''
+        ));
+        if (mb_strlen($formattedAddress) > 255) {
+            throw ValidationException::withMessages(['address' => 'Địa chỉ quá dài, vui lòng rút gọn thông tin số nhà và đường.']);
+        }
+
+        return [
+            'full_name' => $data['full_name'],
+            'phone' => $data['phone'],
+            'address' => $formattedAddress,
+            'city' => $province['name'],
+            'location_version' => $data['location_version'],
+            'province_code' => (string) $province['code'],
+            'province_name' => $province['name'],
+            'district_code' => $district['code'] ?? null,
+            'district_name' => $district['name'] ?? null,
+            'ward_code' => (string) $ward['code'],
+            'ward_name' => $ward['name'],
+            'street_address' => $data['address'],
+        ];
+    }
+
+    public function updateAddressDetails(Request $request, $id, LocationDirectory $locations)
+    {
+        // Check ownership before calling the external directory.
+        ShippingAddress::where('user_id', Auth::id())->findOrFail($id);
+        $details = $this->validatedAddressDetails($request, $locations);
+
+        $address = DB::transaction(function () use ($id, $details) {
+            $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
+            $address = ShippingAddress::where('user_id', $user->id)->lockForUpdate()->findOrFail($id);
+            $snapshot = json_encode($address->only(['full_name', 'phone', 'address', 'city']), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            $orders = Order::where('shipping_address_id', $address->id)->whereNull('shipping_address_snapshot')->lockForUpdate()->get();
+            foreach ($orders as $order) {
+                $order->update(['shipping_address_snapshot' => $snapshot]);
+            }
+            $address->update($details);
+
+            return $address;
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Địa chỉ đã được cập nhật thành công.',
+            'redirect_url' => $request->input('return_to') === 'checkout'
+                ? route('checkout', ['address_id' => $address->id])
+                : null,
+        ]);
+    }
+
     public function updateAddress(Request $request, $id)
     {
-        //find address
-        $address = ShippingAddress::where('user_id', Auth::id())->findOrFail($id);
-
-        //set all address default = 0 if the new address is set as default
-        ShippingAddress::where('user_id', Auth::id())->update(['default' => false]);
-
-        //update address set default = 1
-        $address->update(['default' => true]);
+        DB::transaction(function () use ($id) {
+            $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
+            $address = ShippingAddress::where('user_id', $user->id)->lockForUpdate()->findOrFail($id);
+            ShippingAddress::where('user_id', $user->id)->update(['default' => false]);
+            $address->update(['default' => true]);
+        });
         if ($request->ajax()) {
             return response()->json(['success' => true, 'message' => 'Địa chỉ đã được cập nhật thành công.']);
         }
@@ -152,16 +228,23 @@ class AccountController extends Controller
 
     public function deleteAddress(Request $request, $id)
     {
-        $address = ShippingAddress::where('user_id', Auth::id())->findOrFail($id);
-        if (\App\Models\Order::where('shipping_address_id', $address->id)->exists()) {
+        $deleted = DB::transaction(function () use ($id) {
+            $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
+            $address = ShippingAddress::where('user_id', $user->id)->lockForUpdate()->findOrFail($id);
+            if (Order::where('shipping_address_id', $address->id)->exists()) {
+                return false;
+            }
+
+            $address->delete();
+            return true;
+        });
+        if (!$deleted) {
             $message = 'Không thể xóa địa chỉ đã được sử dụng trong đơn hàng.';
             if ($request->ajax()) {
                 return response()->json(['success' => false, 'message' => $message], 422);
             }
             return redirect()->route('account')->with('error', $message);
         }
-        $address->delete();
-
         if ($request->ajax()) {
             return response()->json(['success' => true, 'message' => 'Địa chỉ đã được xóa thành công.']);
         }

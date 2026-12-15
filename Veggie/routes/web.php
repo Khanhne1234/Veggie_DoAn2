@@ -15,6 +15,7 @@ use App\Http\Controllers\Clients\ReviewController;
 use App\Http\Controllers\Clients\SearchController;
 use App\Http\Controllers\Clients\ResetPasswordController;
 use App\Http\Controllers\Clients\ChatController;
+use App\Http\Controllers\Clients\LocationController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -53,6 +54,10 @@ Route::middleware('guest')->group(function () {
 Route::get('/activate/{token}', [AuthController::class, 'activate'])->name('activate');
 
 Route::middleware(RedirectIfNotAuthenticated::class)->group(function () {
+    Route::get('/locations/provinces', [LocationController::class, 'provinces']);
+    Route::get('/locations/provinces/{province}/districts', [LocationController::class, 'districts'])->whereNumber('province');
+    Route::get('/locations/provinces/{province}/wards', [LocationController::class, 'provinceWards'])->whereNumber('province');
+    Route::get('/locations/districts/{district}/wards', [LocationController::class, 'districtWards'])->whereNumber('district');
     Route::get('/logout', [AuthController::class, 'logout'])->name('logout');
     // Các route khác dành cho người dùng đã đăng nhập
     Route::prefix('account')->group(function () {
@@ -66,6 +71,7 @@ Route::middleware(RedirectIfNotAuthenticated::class)->group(function () {
         //address
         Route::post('/addresses', [AccountController::class, 'addAddress'])->name('account.address.add');
         Route::put('/addresses/{id}', [AccountController::class, 'updateAddress'])->name('account.address.update');
+        Route::put('/addresses/{id}/details', [AccountController::class, 'updateAddressDetails'])->name('account.address.details');
         Route::delete('/addresses/{id}', [AccountController::class, 'deleteAddress'])->name('account.address.delete');
     });
     Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout');

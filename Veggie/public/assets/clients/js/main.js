@@ -295,7 +295,7 @@
         /* --------------------------------------------------------
             10. Nice Select
         --------------------------------------------------------- */
-        $('select').not('#available-discounts').niceSelect();
+        $('select').not('#available-discounts, #list_address, [data-location-select]').niceSelect();
 
 
         /* --------------------------------------------------------

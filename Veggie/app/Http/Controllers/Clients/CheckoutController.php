@@ -24,6 +24,12 @@ use Illuminate\Validation\ValidationException;
 
 class CheckoutController extends Controller
 {
+    private const ADDRESS_SNAPSHOT_FIELDS = [
+        'full_name', 'phone', 'address', 'city', 'location_version',
+        'province_code', 'province_name', 'district_code', 'district_name',
+        'ward_code', 'ward_name', 'street_address',
+    ];
+
     public function index(Request $request)
     {
         $user = Auth::user();
@@ -36,8 +42,9 @@ class CheckoutController extends Controller
 
         $addresses = ShippingAddress::where('user_id', $user->id)->get();
         $defaultAddress = $addresses->where('default', 1)->first() ?? $addresses->first();
-        if ($request->filled('address_id')) {
-            $defaultAddress = $addresses->firstWhere('id', $request->query('address_id')) ?? $defaultAddress;
+        $selectedAddressId = $request->query('address_id', old('address_id'));
+        if ($selectedAddressId) {
+            $defaultAddress = $addresses->firstWhere('id', $selectedAddressId) ?? $defaultAddress;
         }
         $totalPrice = $cartItems->sum(fn ($item) => $item->quantity * $item->product->price);
         $availableDiscounts = DiscountCode::where('active', true)
@@ -57,7 +64,8 @@ class CheckoutController extends Controller
     public function quote(Request $request)
     {
         $address = ShippingAddress::where('user_id', Auth::id())->findOrFail($request->input('address_id'));
-        $items = CartItem::where('user_id', Auth::id())->with('product')->get();
+        $items = CartItem::where('user_id', Auth::id())->with('product')
+            ->orderBy('product_id')->orderBy('id')->get();
         $issues = $this->inventoryIssues($items);
         if ($issues !== []) {
             return $this->stockResponse($issues);
@@ -70,6 +78,10 @@ class CheckoutController extends Controller
         $discountAmount = $discount ? $discount->discountAmount($subtotal) : 0;
         $shippingFee = $this->shippingFee($address);
 
+        $request->session()->put('checkout_quote', $this->quoteFingerprint(
+            $items, $address, $discount?->code, $subtotal, $discountAmount, $shippingFee
+        ));
+
         return response()->json([
             'subtotal' => $subtotal,
             'shipping_fee' => $shippingFee,
@@ -81,6 +93,25 @@ class CheckoutController extends Controller
     private function shippingFee(ShippingAddress $address): float
     {
         return (float) (config('shipping.city_fees')[$address->city] ?? config('shipping.default_fee', 15000));
+    }
+
+    private function quoteFingerprint(Collection $items, ShippingAddress $address, ?string $discountCode, $subtotal, $discountAmount, $shippingFee): string
+    {
+        $data = [
+            'user_id' => (int) Auth::id(),
+            'address' => $address->only(['id', ...self::ADDRESS_SNAPSHOT_FIELDS]),
+            'items' => $items->map(fn ($item) => [
+                'product_id' => (int) $item->product_id,
+                'quantity' => (int) $item->quantity,
+                'price' => number_format((float) $item->product->price, 2, '.', ''),
+            ])->values()->all(),
+            'discount_code' => $discountCode,
+            'subtotal' => number_format((float) $subtotal, 2, '.', ''),
+            'discount' => number_format((float) $discountAmount, 2, '.', ''),
+            'shipping' => number_format((float) $shippingFee, 2, '.', ''),
+        ];
+
+        return hash('sha256', json_encode($data, JSON_THROW_ON_ERROR));
     }
 
     public function getAddress(Request $request)
@@ -106,6 +137,7 @@ class CheckoutController extends Controller
 
         try {
             $this->createOrder($request, 'cash');
+            $request->session()->forget('checkout_quote');
 
             return redirect()->route('account')->with('toastr', [
                 'type' => 'success',
@@ -168,7 +200,7 @@ class CheckoutController extends Controller
                 throw new CartInventoryException($issues);
             }
 
-            $address = ShippingAddress::where('user_id', $user->id)->find($request->input('address_id'));
+            $address = ShippingAddress::where('user_id', $user->id)->lockForUpdate()->find($request->input('address_id'));
             if (!$address) {
                 throw ValidationException::withMessages(['address_id' => 'Vui lòng chọn địa chỉ giao hàng hợp lệ.']);
             }
@@ -179,6 +211,15 @@ class CheckoutController extends Controller
             $discountAmount = $discount ? $discount->discountAmount($subtotal) : 0;
             $shippingFee = $this->shippingFee($address);
             $total = $subtotal - $discountAmount + $shippingFee;
+            if ($paymentMethod === 'cash') {
+                $quotedFingerprint = $request->session()->get('checkout_quote');
+                $currentFingerprint = $this->quoteFingerprint($cartItems, $address, $discount?->code, $subtotal, $discountAmount, $shippingFee);
+                if (!is_string($quotedFingerprint) || !hash_equals($quotedFingerprint, $currentFingerprint)) {
+                    throw ValidationException::withMessages([
+                        'quote' => 'Thông tin đơn hàng hoặc số tiền đã thay đổi. Vui lòng kiểm tra tổng tiền và đặt hàng lại.',
+                    ]);
+                }
+            }
             if ($paymentMethod === 'paypal') {
                 $this->verifyPaypalPayment($request, $total);
             }
@@ -186,7 +227,7 @@ class CheckoutController extends Controller
             $order = Order::create([
                 'user_id' => $user->id,
                 'shipping_address_id' => $address->id,
-                'shipping_address_snapshot' => json_encode($address->only(['full_name', 'phone', 'address', 'city']), JSON_UNESCAPED_UNICODE),
+                'shipping_address_snapshot' => json_encode($address->only(self::ADDRESS_SNAPSHOT_FIELDS), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
                 'shipping_fee' => $shippingFee,
                 'discount_code' => $discount?->code,
                 'discount_amount' => $discountAmount,

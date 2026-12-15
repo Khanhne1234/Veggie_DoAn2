@@ -21,6 +21,8 @@
                                         <select name="address_id" id="list_address" class="input-item w-100">
                                             @forelse ($addresses as $address)
                                                 <option value="{{ $address->id }}"
+                                                    data-needs-review="{{ !$address->location_version || !$address->province_code || !$address->ward_code || ($address->location_version === 'v1' && !$address->district_code) ? '1' : '0' }}"
+                                                    data-review-url="{{ route('account', ['return_to' => 'checkout', 'edit_address_id' => $address->id]) }}"
                                                     {{ $defaultAddress?->id === $address->id ? 'selected' : '' }}>
                                                     {{ $address->full_name }} - {{ $address->city }}
                                                 </option>
@@ -37,20 +39,30 @@
                                         </a>
                                     </div>
                                 </div>
+                                @php
+                                    $addressNeedsReview = $defaultAddress && (!$defaultAddress->location_version || !$defaultAddress->province_code || !$defaultAddress->ward_code || ($defaultAddress->location_version === 'v1' && !$defaultAddress->district_code));
+                                @endphp
+                                <div id="legacy-address-notice" class="alert alert-warning mt-3 mb-0" role="status" @unless($addressNeedsReview) hidden @endunless>
+                                    Địa chỉ này chưa có đầy đủ mã địa phương. Bạn vẫn có thể sử dụng hoặc
+                                    <a id="legacy-address-review" href="{{ $defaultAddress ? route('account', ['return_to' => 'checkout', 'edit_address_id' => $defaultAddress->id]) : route('account', ['return_to' => 'checkout']) }}">bổ sung và xác nhận địa chỉ</a>.
+                                </div>
                             </div>
 
-                            <form id="new-checkout-address" class="p-4 mb-30" hidden>
+                            <form id="new-checkout-address" action="{{ route('account.address.add') }}" method="POST" class="address-form address-form--checkout mb-30" data-address-form hidden>
+                                @csrf
+                                <input type="hidden" name="return_to" value="checkout">
                                 <h6>Thêm địa chỉ giao hàng</h6>
                                 <div class="row">
-                                    <div class="col-md-6"><label for="new-name">Họ và tên</label><input id="new-name" required maxlength="255"></div>
-                                    <div class="col-md-6"><label for="new-phone">Số điện thoại</label><input id="new-phone" required maxlength="20"></div>
-                                    <div class="col-md-6"><label for="new-province">Tỉnh / Thành phố</label><select id="new-province" required><option value="">Đang tải tỉnh / thành phố...</option></select></div>
-                                    <div class="col-md-6"><label for="new-ward">Phường / Xã</label><select id="new-ward" required disabled><option value="">Chọn tỉnh / thành phố trước</option></select></div>
-                                    <div class="col-12"><label for="new-street">Số nhà, tên đường</label><input id="new-street" required maxlength="180"></div>
+                                    <div class="col-md-6"><label for="new-name">Họ và tên</label><input id="new-name" name="full_name" required maxlength="255"></div>
+                                    <div class="col-md-6"><label for="new-phone">Số điện thoại</label><input id="new-phone" name="phone" type="tel" required maxlength="20"></div>
+                                    <div class="col-12">@include('clients.partials.address-location-fields', ['prefix' => 'new'])</div>
+                                    <div class="col-12"><label for="new-street">Số nhà, tên đường</label><input id="new-street" name="address" required maxlength="255"></div>
                                 </div>
-                                <p id="address-error" class="text-danger" role="alert"></p>
-                                <button class="btn theme-btn-1" type="submit">Lưu địa chỉ</button>
-                                <button class="btn" type="button" id="cancel-checkout-address">Hủy</button>
+                                <p class="text-danger" data-address-error role="alert"></p>
+                                <div class="address-form__actions">
+                                    <button class="btn theme-btn-1" type="submit">Lưu địa chỉ</button>
+                                    <button class="address-form__cancel" type="button" id="cancel-checkout-address">Hủy</button>
+                                </div>
                             </form>
 
                             <div class="ltn__checkout-single-content-info p-4"
@@ -157,7 +169,7 @@
                                     </select>
                                 @endif
                                 <div class="checkout-summary__code">
-                                    <input id="discount-code" type="text" placeholder="Nhập mã giảm giá" autocomplete="off">
+                                    <input id="discount-code" type="text" placeholder="Nhập mã giảm giá" value="{{ old('discount_code') }}" autocomplete="off">
                                     <button type="button" id="apply-discount">Áp dụng</button>
                                 </div>
                                 <p id="quote-message" role="status" aria-live="polite"></p>
@@ -182,5 +194,6 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('assets/clients/js/checkout-address.js') }}"></script>
+<script src="{{ asset('assets/clients/js/address-form.js') }}"></script>
+<script src="{{ asset('assets/clients/js/checkout-address.js') }}?v={{ filemtime(public_path('assets/clients/js/checkout-address.js')) }}"></script>
 @endpush
