@@ -948,6 +948,11 @@ $(document).ready(function () {
         paypal
             .Buttons({
                 createOrder: function (data, actions) {
+                    if (!window.checkoutQuoteReady) {
+                        toastr.warning('Vui lòng cập nhật tổng tiền trước khi thanh toán.');
+                        return Promise.reject(new Error('Checkout quote is not ready'));
+                    }
+                    totalPriceVnd = Number($('.totalPrice_Checkout').data('total-vnd'));
                     return validateCheckoutStock().then(function () {
                         return actions.order.create({
                             purchase_units: [
@@ -973,6 +978,7 @@ $(document).ready(function () {
                                 details.purchase_units?.[0]?.payments?.captures?.[0]?.id || details.id,
                             amount: details.purchase_units[0].amount.value,
                             address_id: $("#list_address").val(),
+                            discount_code: $("#submitted-discount-code").val(),
                             paymentDetails: details,
                         })
                             .then((data) => {

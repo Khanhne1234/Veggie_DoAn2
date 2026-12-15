@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Clients;
 use App\Exceptions\CartInventoryException;
 use App\Http\Controllers\Controller;
 use App\Models\CartItem;
+use App\Models\DiscountCode;
 use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -13,10 +14,13 @@ use App\Models\Product;
 use App\Models\ShippingAddress;
 use App\Models\User;
 use App\Services\CartInventory;
+use App\Services\DiscountCodeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Validation\ValidationException;
 
 class CheckoutController extends Controller
 {
@@ -36,8 +40,11 @@ class CheckoutController extends Controller
             $defaultAddress = $addresses->firstWhere('id', $request->query('address_id')) ?? $defaultAddress;
         }
         $totalPrice = $cartItems->sum(fn ($item) => $item->quantity * $item->product->price);
+        $availableDiscounts = DiscountCode::where('active', true)
+            ->where('starts_at', '<=', now())->where('ends_at', '>=', now())
+            ->whereColumn('used_count', '<', 'usage_limit')->orderBy('ends_at')->get();
 
-        return view('clients.pages.checkout', compact('addresses', 'defaultAddress', 'cartItems', 'totalPrice'));
+        return view('clients.pages.checkout', compact('addresses', 'defaultAddress', 'cartItems', 'totalPrice', 'availableDiscounts'));
     }
 
     public function validateStock()
@@ -45,6 +52,35 @@ class CheckoutController extends Controller
         $cartItems = CartItem::where('user_id', Auth::id())->with('product')->get();
 
         return $this->stockResponse($this->inventoryIssues($cartItems));
+    }
+
+    public function quote(Request $request)
+    {
+        $address = ShippingAddress::where('user_id', Auth::id())->findOrFail($request->input('address_id'));
+        $items = CartItem::where('user_id', Auth::id())->with('product')->get();
+        $issues = $this->inventoryIssues($items);
+        if ($issues !== []) {
+            return $this->stockResponse($issues);
+        }
+
+        $subtotal = $items->sum(fn ($item) => $item->quantity * $item->product->price);
+        $discount = $request->filled('discount_code')
+            ? app(DiscountCodeService::class)->validateCode($request->input('discount_code'), $subtotal)
+            : null;
+        $discountAmount = $discount ? $discount->discountAmount($subtotal) : 0;
+        $shippingFee = $this->shippingFee($address);
+
+        return response()->json([
+            'subtotal' => $subtotal,
+            'shipping_fee' => $shippingFee,
+            'discount_amount' => $discountAmount,
+            'total' => $subtotal - $discountAmount + $shippingFee,
+        ]);
+    }
+
+    private function shippingFee(ShippingAddress $address): float
+    {
+        return (float) (config('shipping.city_fees')[$address->city] ?? config('shipping.default_fee', 15000));
     }
 
     public function getAddress(Request $request)
@@ -77,6 +113,8 @@ class CheckoutController extends Controller
             ]);
         } catch (CartInventoryException $exception) {
             return $this->redirectToCart($exception->issues);
+        } catch (ValidationException $exception) {
+            return redirect()->back()->withInput()->withErrors($exception->errors());
         } catch (\Throwable $exception) {
             report($exception);
 
@@ -98,6 +136,8 @@ class CheckoutController extends Controller
             ]);
         } catch (CartInventoryException $exception) {
             return $this->stockResponse($exception->issues);
+        } catch (ValidationException $exception) {
+            return response()->json(['message' => $exception->getMessage(), 'errors' => $exception->errors()], 422);
         } catch (\Throwable $exception) {
             report($exception);
 
@@ -128,12 +168,35 @@ class CheckoutController extends Controller
                 throw new CartInventoryException($issues);
             }
 
+            $address = ShippingAddress::where('user_id', $user->id)->find($request->input('address_id'));
+            if (!$address) {
+                throw ValidationException::withMessages(['address_id' => 'Vui lòng chọn địa chỉ giao hàng hợp lệ.']);
+            }
+            $subtotal = $cartItems->sum(fn ($item) => $item->quantity * $item->product->price);
+            $discount = $request->filled('discount_code')
+                ? app(DiscountCodeService::class)->validateCode($request->input('discount_code'), $subtotal, true)
+                : null;
+            $discountAmount = $discount ? $discount->discountAmount($subtotal) : 0;
+            $shippingFee = $this->shippingFee($address);
+            $total = $subtotal - $discountAmount + $shippingFee;
+            if ($paymentMethod === 'paypal') {
+                $this->verifyPaypalPayment($request, $total);
+            }
+
             $order = Order::create([
                 'user_id' => $user->id,
-                'shipping_address_id' => $request->input('address_id'),
-                'total_price' => $cartItems->sum(fn ($item) => $item->quantity * $item->product->price) + 15000,
+                'shipping_address_id' => $address->id,
+                'shipping_address_snapshot' => json_encode($address->only(['full_name', 'phone', 'address', 'city']), JSON_UNESCAPED_UNICODE),
+                'shipping_fee' => $shippingFee,
+                'discount_code' => $discount?->code,
+                'discount_amount' => $discountAmount,
+                'total_price' => $total,
                 'status' => 'pending',
             ]);
+
+            if ($discount) {
+                $discount->increment('used_count');
+            }
 
             foreach ($cartItems as $item) {
                 OrderItem::create([
@@ -174,6 +237,29 @@ class CheckoutController extends Controller
 
             return $order;
         });
+    }
+
+    private function verifyPaypalPayment(Request $request, float $total): void
+    {
+        $orderId = $request->input('orderID');
+        $captureId = $request->input('transactionID');
+        if (!is_string($orderId) || !preg_match('/^[A-Za-z0-9-]+$/', $orderId) || !is_string($captureId) || $captureId === '') {
+            throw ValidationException::withMessages(['payment' => 'Không xác minh được giao dịch PayPal.']);
+        }
+        if (Payment::where('transaction_id', $captureId)->exists()) {
+            throw ValidationException::withMessages(['payment' => 'Giao dịch PayPal đã được sử dụng.']);
+        }
+        $baseUrl = config('services.paypal.base_url');
+        $token = Http::asForm()->withBasicAuth(config('services.paypal.client_id'), config('services.paypal.client_secret'))
+            ->post($baseUrl . '/v1/oauth2/token', ['grant_type' => 'client_credentials'])->throw()->json('access_token');
+        $details = Http::withToken($token)->get($baseUrl . '/v2/checkout/orders/' . $orderId)->throw()->json();
+        $capture = data_get($details, 'purchase_units.0.payments.captures.0');
+        $expected = number_format($total / 23000, 2, '.', '');
+        if (data_get($details, 'status') !== 'COMPLETED' || data_get($capture, 'status') !== 'COMPLETED'
+            || data_get($capture, 'id') !== $captureId || data_get($capture, 'amount.currency_code') !== 'USD'
+            || data_get($capture, 'amount.value') !== $expected) {
+            throw ValidationException::withMessages(['payment' => 'Số tiền hoặc trạng thái giao dịch PayPal không hợp lệ.']);
+        }
     }
 
     private function inventoryIssues(Collection $cartItems): array

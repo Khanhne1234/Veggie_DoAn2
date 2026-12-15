@@ -19,6 +19,7 @@ class PermissionsTableSeeder extends Seeder
             'manage_orders',
             'manage_categories',
             'manage_contacts',
+            'manage_discounts',
         ];
         foreach ($permissions as $value) {
             Permission::firstOrCreate([

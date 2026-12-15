@@ -12,6 +12,7 @@ use App\Http\Middleware\DefaultAdminData;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\LiveUpdateController;
+use App\Http\Controllers\Admin\DiscountCodeController;
 
 
 Route::prefix('admin')->group(function () {
@@ -23,6 +24,11 @@ Route::prefix('admin')->group(function () {
     });
 
     Route::middleware(['auth.custom', DefaultAdminData::class])->group(function () {
+        Route::middleware('check.permission:manage_discounts')->group(function () {
+            Route::get('/discounts', [DiscountCodeController::class, 'index'])->name('admin.discounts.index');
+            Route::post('/discounts', [DiscountCodeController::class, 'store'])->name('admin.discounts.store');
+            Route::post('/discounts/{discount}/deactivate', [DiscountCodeController::class, 'deactivate'])->name('admin.discounts.deactivate');
+        });
         Route::get('/live-update', LiveUpdateController::class)
             ->withoutMiddleware(DefaultAdminData::class)
             ->name('admin.live-update');

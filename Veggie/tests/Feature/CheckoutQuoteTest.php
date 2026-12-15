@@ -1,0 +1,105 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\DiscountCode;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\BuildsInventoryFixtures;
+use Tests\TestCase;
+
+class CheckoutQuoteTest extends TestCase
+{
+    use RefreshDatabase, BuildsInventoryFixtures;
+
+    public function test_quote_and_order_use_server_totals_and_consume_one_discount(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $product = $this->createInventoryProduct(5, 20000);
+        $this->putInventoryCart($product, 2, $customer);
+        $discount = $this->discount($customer->id);
+        config(['shipping.default_fee' => 15000, 'shipping.city_fees' => []]);
+
+        $this->actingAs($customer)->postJson('/checkout/quote', [
+            'address_id' => $address->id, 'discount_code' => 'save10',
+        ])->assertOk()->assertJsonFragment([
+            'subtotal' => 40000, 'discount_amount' => 10000, 'total' => 45000,
+        ]);
+        $this->assertSame(0, $discount->fresh()->used_count);
+
+        $this->post('/checkout', [
+            'address_id' => $address->id, 'discount_code' => 'SAVE10',
+            'payment_method' => 'cash', 'total' => 1,
+        ])->assertRedirect(route('account'));
+        $this->assertDatabaseHas('orders', [
+            'user_id' => $customer->id, 'shipping_fee' => 15000,
+            'discount_amount' => 10000, 'total_price' => 45000, 'discount_code' => 'SAVE10',
+        ]);
+        $this->assertSame(1, $discount->fresh()->used_count);
+        $this->assertEquals(3, $product->fresh()->stock);
+        $this->assertDatabaseMissing('cart_items', ['user_id' => $customer->id]);
+    }
+
+    public function test_expired_and_exhausted_codes_are_rejected_without_mutating_cart(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $product = $this->createInventoryProduct();
+        $this->putInventoryCart($product, 1, $customer);
+        $discount = $this->discount($customer->id);
+
+        $this->actingAs($customer);
+        $discount->update(['ends_at' => now()->subSecond()]);
+        $this->postJson('/checkout/quote', ['address_id' => $address->id, 'discount_code' => 'SAVE10'])
+            ->assertUnprocessable()->assertJsonValidationErrors('discount_code');
+        $discount->update(['ends_at' => now()->addDay()]);
+        $discount->used_count = $discount->usage_limit;
+        $discount->save();
+        $this->post('/checkout', ['address_id' => $address->id, 'discount_code' => 'SAVE10', 'payment_method' => 'cash'])
+            ->assertSessionHasErrors('discount_code');
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertInventoryCartQuantity($product, 1, $customer);
+        $this->assertEquals(5, $product->fresh()->stock);
+    }
+
+    public function test_foreign_address_is_rejected_by_quote_and_order(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $other = $this->createInventoryCustomer();
+        $foreignAddress = $this->createInventoryAddress($other);
+        $product = $this->createInventoryProduct();
+        $this->putInventoryCart($product, 1, $customer);
+
+        $this->actingAs($customer)->postJson('/checkout/quote', ['address_id' => $foreignAddress->id])->assertNotFound();
+        $this->post('/checkout', ['address_id' => $foreignAddress->id, 'payment_method' => 'cash'])
+            ->assertSessionHasErrors('address_id');
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertInventoryCartQuantity($product, 1, $customer);
+    }
+
+    public function test_out_of_stock_does_not_consume_discount_or_create_order(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $product = $this->createInventoryProduct(1);
+        $this->putInventoryCart($product, 2, $customer);
+        $discount = $this->discount($customer->id);
+
+        $this->actingAs($customer)->postJson('/checkout/quote', ['address_id' => $address->id, 'discount_code' => 'SAVE10'])
+            ->assertUnprocessable()->assertJsonPath('valid', false);
+        $this->post('/checkout', ['address_id' => $address->id, 'discount_code' => 'SAVE10', 'payment_method' => 'cash'])
+            ->assertRedirect(route('cart'));
+        $this->assertSame(0, $discount->fresh()->used_count);
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertInventoryCartQuantity($product, 2, $customer);
+    }
+
+    private function discount(int $creatorId): DiscountCode
+    {
+        return DiscountCode::create([
+            'code' => 'SAVE10', 'type' => 'fixed', 'value' => 10000,
+            'usage_limit' => 1, 'starts_at' => now()->subDay(), 'ends_at' => now()->addDay(),
+            'active' => true, 'created_by' => $creatorId,
+        ]);
+    }
+}

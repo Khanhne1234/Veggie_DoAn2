@@ -8,19 +8,19 @@
     <title>Đăng nhập quản trị - Broccoli Shop</title>
     <link rel="icon" type="image/png" href="{{ asset('assets/clients/img/favicon.png') }}">
     <link href="{{ asset('assets/admin/vendors/font-awesome/css/font-awesome.min.css') }}" rel="stylesheet">
-    <link href="{{ asset('assets/admin/css/login.css') }}" rel="stylesheet">
+    <link href="{{ asset('assets/admin/css/login.css') }}?v={{ filemtime(public_path('assets/admin/css/login.css')) }}" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css"
         crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="admin-login-page">
     <main class="auth-page">
+        <header class="brand-panel">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true"><i class="fa fa-leaf"></i></span>
+                <strong>Broccoli Shop</strong>
+            </div>
+        </header>
         <div class="auth-shell">
-            <header class="brand-panel">
-                <div class="brand">
-                    <span class="brand-mark" aria-hidden="true"><i class="fa fa-leaf"></i></span>
-                    <strong>Broccoli Shop</strong>
-                </div>
-            </header>
             <section class="auth-panel" aria-labelledby="login-title">
                 <div class="auth-panel-inner">
                     <div class="auth-heading">
@@ -32,7 +32,7 @@
                         <div class="form-group">
                             <label for="email">Email</label>
                             <div class="input-wrap @error('email') has-error @enderror">
-                                <input id="email" type="email" name="email" value="{{ old('email') }}"
+                                <input id="email" type="email" name="email" value="{{ old('email') }}" placeholder="Nhập email"
                                     autocomplete="username" required @if (!$errors->has('password') || $errors->has('email')) autofocus @endif
                                     @error('email') aria-invalid="true" aria-describedby="email-error" @enderror>
                             </div>
@@ -45,7 +45,7 @@
                         <div class="form-group">
                             <label for="password">Mật khẩu</label>
                             <div class="input-wrap @error('password') has-error @enderror">
-                                <input id="password" type="password" name="password" autocomplete="current-password" minlength="6" required
+                                <input id="password" type="password" name="password" placeholder="Nhập mật khẩu" autocomplete="current-password" minlength="6" required
                                     @if ($errors->has('password') && !$errors->has('email')) autofocus @endif
                                     @error('password') aria-invalid="true" aria-describedby="password-error" @enderror>
                                 <button class="password-toggle" type="button" aria-label="Hiện mật khẩu"

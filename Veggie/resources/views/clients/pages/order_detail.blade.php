@@ -3,6 +3,10 @@
 @section('breadcrumb', 'Chi tiết đơn hàng')
 
 @section('content')
+    @php
+        $shipping = json_decode($order->shipping_address_snapshot ?? '', true) ?: [];
+        $subtotal = $order->orderItems->sum(fn ($item) => $item->price * $item->quantity);
+    @endphp
     <section class="liton_shoping-cart-area mb-120 order-detail-page">
         <div class="container mt-4">
             <div class="order-detail-card">
@@ -76,13 +80,21 @@
                                             alt="{{ $item->product?->name ?? 'Sản phẩm' }}">
                                     </td>
                                     <td class="order-item-name">{{ $item->product->name }}</td>
-                                    <td>{{ number_format($item->product->price, 0, ',', '.') }} VNĐ</td>
+                                    <td>{{ number_format($item->price, 0, ',', '.') }} VNĐ</td>
                                     <td>{{ $item->quantity }}</td>
                                     <td>{{ number_format($item->price * $item->quantity, 0, ',', '.') }} VNĐ</td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
+                </div>
+                <div class="text-end mt-3">
+                    <div>Tiền hàng: {{ number_format($subtotal, 0, ',', '.') }} VNĐ</div>
+                    @if ($order->discount_code)
+                        <div>Giảm giá ({{ $order->discount_code }}): −{{ number_format($order->discount_amount, 0, ',', '.') }} VNĐ</div>
+                    @endif
+                    <div>Phí giao hàng: {{ $order->shipping_fee !== null ? number_format($order->shipping_fee, 0, ',', '.') . ' VNĐ' : 'Không có dữ liệu' }}</div>
+                    <strong>Tổng tiền: {{ number_format($order->total_price, 0, ',', '.') }} VNĐ</strong>
                 </div>
             </div>
 
@@ -91,11 +103,11 @@
                     <h4>Thông tin giao hàng</h4>
                 </div>
                 <div class="shipping-grid">
-                    <div class="shipping-item"><span>Người nhận:</span> {{ $order->shippingAddress->full_name }}</div>
-                    <div class="shipping-item"><span>Số điện thoại:</span> {{ $order->shippingAddress->phone }}</div>
-                    <div class="shipping-item shipping-full"><span>Địa chỉ:</span> {{ $order->shippingAddress->address }}
+                    <div class="shipping-item"><span>Người nhận:</span> {{ $shipping['full_name'] ?? $order->shippingAddress?->full_name ?? 'Không có dữ liệu' }}</div>
+                    <div class="shipping-item"><span>Số điện thoại:</span> {{ $shipping['phone'] ?? $order->shippingAddress?->phone ?? 'Không có dữ liệu' }}</div>
+                    <div class="shipping-item shipping-full"><span>Địa chỉ:</span> {{ $shipping['address'] ?? $order->shippingAddress?->address ?? 'Không có dữ liệu' }}
                     </div>
-                    <div class="shipping-item"><span>Thành phố:</span> {{ $order->shippingAddress->city }}</div>
+                    <div class="shipping-item"><span>Tỉnh/Thành phố:</span> {{ $shipping['city'] ?? $order->shippingAddress?->city ?? 'Không có dữ liệu' }}</div>
                 </div>
 
                 @if ($order->status == 'pending')

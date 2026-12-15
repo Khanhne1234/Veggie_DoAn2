@@ -21,5 +21,13 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->respond(function ($response, $exception, $request) {
+            if ($response->getStatusCode() === 419 && $request->routeIs('admin.login.post') && !$request->expectsJson()) {
+                return redirect()->route('admin.login')
+                    ->withInput($request->only('email'))
+                    ->withErrors(['email' => 'Phiên đăng nhập đã hết hạn. Vui lòng nhập lại mật khẩu và thử lại.']);
+            }
+
+            return $response;
+        });
     })->create();

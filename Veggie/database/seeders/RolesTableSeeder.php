@@ -21,7 +21,7 @@ class RolesTableSeeder extends Seeder
         $adminRole->permissions()->sync($permissions);
 
         //staff have some permissions
-        $staffPermissions = $permissions->whereIn('name', ['manage_products', 'manage_contacts']);
+        $staffPermissions = $permissions->whereIn('name', ['manage_products', 'manage_contacts', 'manage_discounts']);
         $staffRole->permissions()->sync($staffPermissions);
     }
 }

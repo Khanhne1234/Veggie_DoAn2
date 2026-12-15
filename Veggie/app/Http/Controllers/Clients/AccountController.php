@@ -153,6 +153,13 @@ class AccountController extends Controller
     public function deleteAddress(Request $request, $id)
     {
         $address = ShippingAddress::where('user_id', Auth::id())->findOrFail($id);
+        if (\App\Models\Order::where('shipping_address_id', $address->id)->exists()) {
+            $message = 'Không thể xóa địa chỉ đã được sử dụng trong đơn hàng.';
+            if ($request->ajax()) {
+                return response()->json(['success' => false, 'message' => $message], 422);
+            }
+            return redirect()->route('account')->with('error', $message);
+        }
         $address->delete();
 
         if ($request->ajax()) {

@@ -3,6 +3,10 @@
 @section('title', 'Chi tiết đơn hàng')
 
 @section('content')
+    @php
+        $shipping = json_decode($order->shipping_address_snapshot ?? '', true) ?: [];
+        $subtotal = $order->orderItems->sum(fn ($item) => $item->price * $item->quantity);
+    @endphp
     <div class="right_col" role="main">
         <div class="">
             <div class="page-title">
@@ -43,10 +47,11 @@
                                     <div class="col-sm-4 invoice-col">
                                         Từ
                                         <address>
-                                            <strong>{{ $order->shippingAddress->full_name }}</strong>
-                                            <br>{{ $order->shippingAddress->address }}
+                                            <strong>{{ $shipping['full_name'] ?? $order->shippingAddress?->full_name ?? 'Không có dữ liệu' }}</strong>
+                                            <br>{{ $shipping['address'] ?? $order->shippingAddress?->address ?? 'Không có dữ liệu' }}
+                                            <br>{{ $shipping['city'] ?? $order->shippingAddress?->city ?? '' }}
                                             <br>Email: {{ $order->user->email }}
-                                            <br>Số điện thoại: {{ $order->shippingAddress->phone }}
+                                            <br>Số điện thoại: {{ $shipping['phone'] ?? $order->shippingAddress?->phone ?? 'Không có dữ liệu' }}
                                         </address>
                                     </div>
                                     <!-- /.col -->
@@ -97,10 +102,10 @@
                                                             @endif
                                                         </td>
                                                         <td>{{ $item->product->name }}</td>
-                                                        <td>{{ number_format($item->product->price, 0, ',', '.') }}VNĐ
+                                                        <td>{{ number_format($item->price, 0, ',', '.') }}VNĐ
                                                         </td>
                                                         <td>{{ $item->quantity }}</td>
-                                                        <td>{{ number_format($item->product->price * $item->quantity, 0, ',', '.') }}VNĐ
+                                                        <td>{{ number_format($item->price * $item->quantity, 0, ',', '.') }}VNĐ
                                                         </td>
                                                     </tr>
                                                 @endforeach
@@ -136,12 +141,18 @@
                                                 <tbody>
                                                     <tr>
                                                         <th style="width:50%">Tiền hàng:</th>
-                                                        <td>{{ number_format($order->total_price - 25000, 0, ',', '.') }}VNĐ
+                                                        <td>{{ number_format($subtotal, 0, ',', '.') }}VNĐ
                                                         </td>
                                                     </tr>
+                                                    @if ($order->discount_code)
+                                                        <tr>
+                                                            <th>Giảm giá ({{ $order->discount_code }})</th>
+                                                            <td>−{{ number_format($order->discount_amount, 0, ',', '.') }} VNĐ</td>
+                                                        </tr>
+                                                    @endif
                                                     <tr>
                                                         <th>Phí giao hàng</th>
-                                                        <td>{{ number_format(25000, 0, ',', '.') }}VNĐ</td>
+                                                        <td>{{ $order->shipping_fee !== null ? number_format($order->shipping_fee, 0, ',', '.') . ' VNĐ' : 'Không có dữ liệu' }}</td>
                                                     </tr>
                                                     <tr>
                                                         <th>Tổng tiền</th>

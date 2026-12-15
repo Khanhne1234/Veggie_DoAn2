@@ -48,6 +48,7 @@
     <link href="{{ asset('assets/admin/css/custom.css') }}" rel="stylesheet">
     <!-- Custom Theme Style -->
     <link href="{{ asset('assets/admin/build/css/custom.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('assets/admin/css/sidebar.css') }}" rel="stylesheet">
     @stack('styles')
 
 </head>
