@@ -6,6 +6,7 @@
     @php
         $shipping = json_decode($order->shipping_address_snapshot ?? '', true) ?: [];
         $subtotal = $order->orderItems->sum(fn ($item) => $item->price * $item->quantity);
+        $refund = $order->payment?->refund;
     @endphp
     <section class="liton_shoping-cart-area mb-120 order-detail-page">
         <div class="container mt-4">
@@ -25,7 +26,7 @@
                                 <span class="badge bg-info">Đang xử lý</span>
                             @elseif ($order->status == 'completed')
                                 <span class="badge bg-success">Hoàn thành</span>
-                            @elseif ($order->status == 'cancelled')
+                            @elseif (in_array($order->status, ['cancelled', 'canceled'], true))
                                 <span class="badge bg-danger">Đã hủy</span>
                             @else
                                 <span class="badge bg-secondary">{{ ucfirst($order->status) }}</span>
@@ -54,6 +55,24 @@
                         </div>
                     </div>
                 </div>
+
+                @if ($refund)
+                    <div class="refund-status" role="status">
+                        <div>
+                            <span class="refund-status__label">Hoàn tiền PayPal</span>
+                            @if ($refund->status === 'completed')
+                                <strong>Đã hoàn tiền</strong>
+                                <p>PayPal đã xác nhận hoàn tiền cho giao dịch này.</p>
+                            @elseif (in_array($refund->status, ['failed', 'unknown'], true))
+                                <strong>Đang kiểm tra hoàn tiền</strong>
+                                <p>Trạng thái hoàn tiền cần được cửa hàng kiểm tra. Vui lòng liên hệ cửa hàng nếu cần hỗ trợ.</p>
+                            @else
+                                <strong>Đang xử lý hoàn tiền</strong>
+                                <p>Cửa hàng đã ghi nhận yêu cầu hoàn tiền. Vui lòng kiểm tra lại sau hoặc liên hệ cửa hàng để được hỗ trợ.</p>
+                            @endif
+                        </div>
+                    </div>
+                @endif
             </div>
 
             <div class="order-detail-card mt-4">
@@ -111,6 +130,9 @@
                 </div>
 
                 @if ($order->status == 'pending')
+                    @if ($order->payment?->payment_method === 'paypal')
+                        <p class="cancel-order-note">Khi hủy đơn, yêu cầu hoàn tiền PayPal sẽ được xử lý riêng. Bạn có thể theo dõi trạng thái hoàn tiền tại đây.</p>
+                    @endif
                     <form action="{{ route('orders.cancel', $order->id) }}" method="POST" class="cancel-order-form"
                         onsubmit="return confirm('Bạn có chắc chắn muốn hủy đơn hàng này?');">
                         @csrf

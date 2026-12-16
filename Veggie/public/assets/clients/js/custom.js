@@ -735,10 +735,10 @@ $(document).ready(function () {
             $("#order_button_cash").prop("disabled", true);
         }
     });
-    async function submitPayPalOrder(payload) {
+    async function submitPayPalOrder(payload, url = "/checkout/paypal") {
         const tokenElement = document.querySelector('meta[name="csrf-token"]');
         const sendRequest = (token) =>
-            fetch("/checkout/paypal", {
+            fetch(url, {
                 method: "POST",
                 credentials: "same-origin",
                 headers: {
@@ -833,60 +833,43 @@ $(document).ready(function () {
     }
 
     if ($("#paypal-button-container").length) {
-        var totalPriceVnd = Number($(".totalPrice_Checkout").data("total-vnd"));
-        if (!Number.isFinite(totalPriceVnd)) {
-            totalPriceVnd = 0;
-        }
+        let paypalAttemptId = null;
 
         paypal
             .Buttons({
-                createOrder: function (data, actions) {
+                createOrder: function () {
                     if (!window.checkoutQuoteReady) {
                         toastr.warning('Vui lòng cập nhật tổng tiền trước khi thanh toán.');
                         return Promise.reject(new Error('Checkout quote is not ready'));
                     }
-                    totalPriceVnd = Number($('.totalPrice_Checkout').data('total-vnd'));
                     return validateCheckoutStock().then(function () {
-                        return actions.order.create({
-                            purchase_units: [
-                                {
-                                    amount: {
-                                        value: (totalPriceVnd / 23000).toFixed(2),
-                                        currency_code: "USD",
-                                    },
-                                },
-                            ],
-                        });
-                    });
-                },
-                onApprove: function (data, actions) {
-                    return validateCheckoutStock().then(function () {
-                        return actions.order.capture();
-                    }).then(function (details) {
-                        // Gửi thông tin đơn hàng về server để xử lý
                         return submitPayPalOrder({
-                            orderID: data.orderID,
-                            payerID: data.payerID,
-                            transactionID:
-                                details.purchase_units?.[0]?.payments?.captures?.[0]?.id || details.id,
-                            amount: details.purchase_units[0].amount.value,
                             address_id: $("#list_address").val(),
                             discount_code: $("#submitted-discount-code").val(),
-                            paymentDetails: details,
+                        }, "/checkout/paypal/prepare");
+                    }).then(function (result) {
+                        paypalAttemptId = result.attempt_id;
+                        return result.order_id;
+                    });
+                },
+                onApprove: function () {
+                    return Promise.resolve().then(function () {
+                        return submitPayPalOrder({
+                            attempt_id: paypalAttemptId,
                         })
                             .then((data) => {
                                 if (data.success) {
                                     toastr.success(data.message, "Thành công");
                                     window.location.href = "/account"; // Chuyển hướng đến trang lịch sử đơn hàng
                                 } else {
-                                    toastr.error(data.message, "Lỗi", {});
+                                    toastr.warning(data.message, "Đang đối soát", { timeOut: 0, extendedTimeOut: 0 });
                                 }
                             })
                             .catch(function (error) {
                                 toastr.error(
                                     error.message ||
-                                        "Khong the hoan tat thanh toan PayPal.",
-                                    "Loi thanh toan",
+                                        "Không thể xác nhận giao dịch. Vui lòng liên hệ cửa hàng, không thanh toán lại.",
+                                    "Đang đối soát",
                                 );
                     });
                     });

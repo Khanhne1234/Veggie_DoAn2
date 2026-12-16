@@ -23,4 +23,9 @@ class Payment extends Model
     {
         return $this->belongsTo(Order::class);
     }
+
+    public function refund()
+    {
+        return $this->hasOne(PaymentRefund::class);
+    }
 }

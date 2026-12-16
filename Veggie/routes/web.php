@@ -79,6 +79,7 @@ Route::middleware(RedirectIfNotAuthenticated::class)->group(function () {
     Route::post('/checkout/quote', [CheckoutController::class, 'quote'])->name('checkout.quote');
     Route::get('/checkout/get-address', [CheckoutController::class, 'getAddress'])->name('checkout.get-address');
     Route::post('/checkout', [CheckoutController::class, 'placeOrder'])->name('checkout.placeOrder');
+    Route::post('/checkout/paypal/prepare', [CheckoutController::class, 'preparePaypal'])->name('checkout.preparePaypal');
     Route::post('/checkout/paypal', [CheckoutController::class, 'placeOrderPaypal'])->name('checkout.placeOrderPaypal');
     Route::get('/csrf-token', function () {
         return response()->json(['token' => csrf_token()]);

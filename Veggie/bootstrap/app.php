@@ -28,6 +28,12 @@ return Application::configure(basePath: dirname(__DIR__))
                     ->withErrors(['email' => 'Phiên đăng nhập đã hết hạn. Vui lòng nhập lại mật khẩu và thử lại.']);
             }
 
+            if ($response->getStatusCode() === 419 && $request->routeIs('post.login') && !$request->expectsJson()) {
+                return redirect()->route('login')
+                    ->withInput($request->only('email'))
+                    ->withErrors(['email' => 'Phiên đăng nhập đã hết hạn. Vui lòng nhập lại mật khẩu và thử lại.']);
+            }
+
             return $response;
         });
     })->create();

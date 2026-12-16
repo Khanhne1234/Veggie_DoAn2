@@ -123,3 +123,4 @@ class LocationAddressTest extends TestCase
         $this->assertDatabaseHas('orders', ['id' => $order->id]);
     }
 }
+

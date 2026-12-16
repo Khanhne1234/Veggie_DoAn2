@@ -92,7 +92,15 @@
                                                                             @endif
                                                                         </td>
                                                                         <td>
-                                                                            @if ($item->status == 'completed' || ($item->payment && $item->payment->status == 'completed'))
+                                                                            @if ($item->payment?->refund)
+                                                                                @if ($item->payment->refund->status === 'completed')
+                                                                                    <span class="custom-badge badge badge-success">Đã hoàn tiền</span>
+                                                                                @elseif (in_array($item->payment->refund->status, ['failed', 'unknown'], true))
+                                                                                    <span class="custom-badge badge badge-danger">Cần kiểm tra hoàn tiền</span>
+                                                                                @else
+                                                                                    <span class="custom-badge badge badge-warning">Đang hoàn tiền</span>
+                                                                                @endif
+                                                                            @elseif ($item->status == 'completed' || ($item->payment && $item->payment->status == 'completed'))
                                                                                 <span
                                                                                     class=" custom-badge badge badge-success">Đã
                                                                                     thanh toán</span>

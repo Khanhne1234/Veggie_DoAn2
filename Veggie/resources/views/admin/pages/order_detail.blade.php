@@ -6,6 +6,7 @@
     @php
         $shipping = json_decode($order->shipping_address_snapshot ?? '', true) ?: [];
         $subtotal = $order->orderItems->sum(fn ($item) => $item->price * $item->quantity);
+        $refund = $order->payment?->refund;
     @endphp
     <div class="right_col" role="main">
         <div class="">
@@ -31,6 +32,11 @@
                             <div class="clearfix"></div>
                         </div>
                         <div class="x_content">
+                            @if (session('toastr.message'))
+                                <div class="alert {{ session('toastr.type') === 'success' ? 'alert-success' : 'alert-warning' }}" role="status">
+                                    {{ session('toastr.message') }}
+                                </div>
+                            @endif
                             <section class="content invoice">
                                 <!-- title row -->
                                 <div class="row">
@@ -128,11 +134,32 @@
                                                 alt="Thanh toán tiền mặt (COD)"
                                                 style="max-height: 80px; max-width: 200px; object-fit: contain;">
                                         @endif
-                                        <p class="text-muted well well-sm no-shadow" style="margin-top: 10px;">
-                                            Đây là phương thức thanh toán khách hàng đã chọn cho đơn hàng này. Nếu là
-                                            PayPal thì đơn hàng sẽ được xử lý thông qua cổng thanh toán PayPal. Nếu là tiền
-                                            mặt thì đơn hàng sẽ được xử lý thông qua COD. Giao hàng tận nơi.
-                                        </p>
+                                        @if ($refund)
+                                            <div class="well well-sm no-shadow" style="margin-top: 16px;">
+                                                <strong>Hoàn tiền PayPal</strong>
+                                                <p style="margin: 8px 0;">
+                                                    @if ($refund->status === 'completed')
+                                                        Đã hoàn tiền
+                                                    @elseif ($refund->status === 'failed')
+                                                        Hoàn tiền thất bại, cần kiểm tra
+                                                    @elseif ($refund->status === 'unknown')
+                                                        Chưa xác định kết quả, cần đối soát với PayPal
+                                                    @else
+                                                        Đang xử lý hoàn tiền
+                                                    @endif
+                                                </p>
+                                                @if ($refund->paypal_refund_id)
+                                                    <p class="text-muted" style="overflow-wrap: anywhere;">Mã hoàn tiền: {{ $refund->paypal_refund_id }}</p>
+                                                @endif
+                                                @if ($refund->status !== 'completed')
+                                                    <p class="text-muted">Kiểm tra kết quả trước khi xử lý lại để tránh hoàn tiền trùng.</p>
+                                                    <form action="{{ route('admin.orders.refund.retry', $order->id) }}" method="POST" class="no-print">
+                                                        @csrf
+                                                        <button type="submit" class="btn btn-default">Kiểm tra lại hoàn tiền</button>
+                                                    </form>
+                                                @endif
+                                            </div>
+                                        @endif
                                     </div>
                                     <!-- /.col -->
                                     <div class="col-md-6">
@@ -169,20 +196,19 @@
                                 <!-- this row will not appear when printing -->
                                 <div class="row no-print">
                                     <div class=" ">
-                                        @if ($order->status != 'canceled')
+                                        @if (!in_array($order->status, ['canceled', 'cancelled'], true))
 
                                             <button class="btn btn-default" onclick="window.print();"><i
                                                     class="fa fa-print"></i>In hóa đơn</button>
                                             <button class="btn btn-success pull-right send-invoice-mail"
                                                 data-id="{{ $order->id }}"><i class="fa fa-send"></i>Gửi
                                                 hóa đơn</button>
-                                            @if ($order->status == 'pending')
-                                                <button class="btn btn-danger pull-right cancel-order" data-id="{{ $order->id }}"><i
+                                            @if (in_array($order->status, ['pending', 'processing'], true))
+                                                <button class="btn btn-danger pull-right cancel-order" data-id="{{ $order->id }}" data-paypal="{{ $order->payment?->payment_method === 'paypal' ? '1' : '0' }}"><i
                                                         class="fa fa-remove"></i>Hủy đơn hàng</button>
                                             @endif
                                         @else
-                                            <button class="btn btn-danger pull-right" style="cursor: not-allowed;"><i
-                                                    class="fa fa-download"></i>Đơn hàng đã hủy</button>
+                                            <span class="pull-right text-muted">Đơn hàng đã hủy</span>
                                         @endif
                                     </div>
                                 </div>

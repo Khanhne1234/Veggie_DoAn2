@@ -16,7 +16,7 @@
                 <div class="x_content">
                     <form method="POST" action="{{ route('admin.discounts.store') }}">
                         @csrf
-                        <div class="form-group"><label for="code">Mã giảm giá</label><input class="form-control" id="code" name="code" value="{{ old('code') }}" maxlength="50" required placeholder="VD: RAUXANH20"></div>
+                        <div class="form-group"><label for="code">Mã giảm giá</label><input class="form-control" id="code" name="code" value="{{ old('code') }}" maxlength="50" required placeholder=""></div>
                         <div class="form-group"><label for="type">Hình thức giảm</label><select class="form-control" id="type" name="type"><option value="fixed" @selected(old('type') === 'fixed')>Số tiền (đ)</option><option value="percent" @selected(old('type') === 'percent')>Phần trăm (%)</option></select></div>
                         <div class="form-group"><label for="value">Giá trị giảm</label><input class="form-control" id="value" name="value" type="number" min="1" step="1" value="{{ old('value') }}" required></div>
                         <div class="form-group"><label for="usage_limit">Tổng lượt sử dụng</label><input class="form-control" id="usage_limit" name="usage_limit" type="number" min="1" value="{{ old('usage_limit') }}" required></div>

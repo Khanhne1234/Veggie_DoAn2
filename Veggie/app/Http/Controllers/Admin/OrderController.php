@@ -8,12 +8,14 @@ use App\Models\Order;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
 use App\Mail\InvoiceMail;
+use App\Services\OrderCancellation;
+use App\Services\PaypalRefundService;
 
 class OrderController extends Controller
 {
     public function index()
     {
-        $order = Order::with('orderItems.product', 'shippingAddress', 'user', 'payment')->get();
+        $order = Order::with('orderItems.product', 'shippingAddress', 'user', 'payment.refund')->get();
         return view('admin.pages.orders', compact('order'));
     }
 
@@ -45,7 +47,7 @@ class OrderController extends Controller
 
     public function showOrderDetail($id)
     {
-        $order = Order::with('orderItems.product', 'shippingAddress', 'user', 'payment')->findOrFail($id);
+        $order = Order::with('orderItems.product', 'shippingAddress', 'user', 'payment.refund')->findOrFail($id);
         return view('admin.pages.order_detail', compact('order'));
     }
     public function sendMailInvoice(Request $request)
@@ -71,21 +73,23 @@ class OrderController extends Controller
     }
     public function cancelOrder(Request $request)
     {
-        $cancelled = DB::transaction(function () use ($request) {
-            $order = Order::lockForUpdate()->findOrFail($request->id);
-            if (!in_array($order->status, ['pending', 'processing'], true)) {
-                return false;
-            }
-            foreach ($order->orderItems()->orderBy('product_id')->get() as $item) {
-                $item->product()->increment('stock', $item->quantity);
-            }
-            $order->update(['status' => 'canceled']);
-            return true;
-        });
+        $request->validate(['id' => 'required|integer']);
+        $refund = app(OrderCancellation::class)->cancel((int) $request->id);
+        return response()->json(['success' => true, 'message' => $refund
+            ? ($refund->status === 'completed' ? 'Đã hủy đơn và hoàn tiền PayPal.' : 'Đã hủy đơn; hoàn tiền PayPal đang xử lý hoặc cần kiểm tra.')
+            : 'Hủy đơn hàng thành công']);
+    }
 
-        if (!$cancelled) {
-            return response()->json(['success' => false, 'message' => 'Không thể hủy đơn hàng đã hoàn tất hoặc đã hủy.'], 409);
-        }
-        return response()->json(['success' => true, 'message' => 'Hủy đơn hàng thành công']);
+    public function retryRefund(Order $order, PaypalRefundService $refunds)
+    {
+        $refund = $order->payment?->refund;
+        abort_unless($refund && $order->status === 'cancelled', 404);
+        $refund = $refunds->process($refund->id);
+        return back()->with('toastr', [
+            'type' => $refund->status === 'completed' ? 'success' : 'warning',
+            'message' => $refund->status === 'completed'
+                ? 'PayPal đã xác nhận hoàn tiền.'
+                : 'Chưa xác nhận hoàn tiền. Vui lòng xem trạng thái và kiểm tra lại.',
+        ]);
     }
 }

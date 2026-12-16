@@ -10,6 +10,7 @@ use App\Models\Notification;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\PaypalPaymentAttempt;
 use App\Models\Product;
 use App\Models\ShippingAddress;
 use App\Models\User;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Str;
 
 class CheckoutController extends Controller
 {
@@ -95,10 +97,10 @@ class CheckoutController extends Controller
         return (float) (config('shipping.city_fees')[$address->city] ?? config('shipping.default_fee', 15000));
     }
 
-    private function quoteFingerprint(Collection $items, ShippingAddress $address, ?string $discountCode, $subtotal, $discountAmount, $shippingFee): string
+    private function quoteFingerprint(Collection $items, ShippingAddress $address, ?string $discountCode, $subtotal, $discountAmount, $shippingFee, ?int $userId = null): string
     {
         $data = [
-            'user_id' => (int) Auth::id(),
+            'user_id' => (int) ($userId ?? Auth::id()),
             'address' => $address->only(['id', ...self::ADDRESS_SNAPSHOT_FIELDS]),
             'items' => $items->map(fn ($item) => [
                 'product_id' => (int) $item->product_id,
@@ -157,34 +159,215 @@ class CheckoutController extends Controller
         }
     }
 
-    public function placeOrderPaypal(Request $request)
+    public function preparePaypal(Request $request)
     {
+        // This integration is deliberately limited to test transactions.
+        if (!$this->paypalSandboxOnly()) {
+            return response()->json(['message' => 'Thanh toán PayPal chỉ hỗ trợ môi trường Sandbox.'], 503);
+        }
+        if (PaypalPaymentAttempt::where('user_id', Auth::id())->whereIn('status', ['capturing', 'unknown', 'needs_review'])->exists()) {
+            return response()->json(['message' => 'Bạn có giao dịch PayPal đang được đối soát. Vui lòng liên hệ cửa hàng trước khi thanh toán lại.'], 409);
+        }
+        $address = ShippingAddress::where('user_id', Auth::id())->findOrFail($request->input('address_id'));
+        $items = CartItem::where('user_id', Auth::id())->with('product')->orderBy('product_id')->orderBy('id')->get();
+        $issues = $this->inventoryIssues($items);
+        if ($issues !== []) {
+            return $this->stockResponse($issues);
+        }
+        $subtotal = $items->sum(fn ($item) => $item->quantity * $item->product->price);
+        $discount = $request->filled('discount_code') ? app(DiscountCodeService::class)->validateCode($request->input('discount_code'), $subtotal) : null;
+        $discountAmount = $discount ? $discount->discountAmount($subtotal) : 0;
+        $shippingFee = $this->shippingFee($address);
+        $fingerprint = $this->quoteFingerprint($items, $address, $discount?->code, $subtotal, $discountAmount, $shippingFee);
+        $quoted = $request->session()->get('checkout_quote');
+        if (!is_string($quoted) || !hash_equals($quoted, $fingerprint)) {
+            throw ValidationException::withMessages(['quote' => 'Thông tin đơn hàng đã thay đổi. Vui lòng cập nhật tổng tiền.']);
+        }
+        $total = $subtotal - $discountAmount + $shippingFee;
+        $attempt = PaypalPaymentAttempt::create([
+            'user_id' => Auth::id(), 'capture_request_id' => (string) Str::uuid(),
+            'quote_fingerprint' => $fingerprint, 'address_id' => $address->id,
+            'discount_code' => $discount?->code, 'amount_vnd' => $total,
+            'amount_usd' => number_format($total / 23000, 2, '.', ''),
+        ]);
         try {
-            $this->createOrder($request, 'paypal');
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Đặt hàng thành công! Vui lòng kiểm tra email để biết chi tiết đơn hàng.',
-            ]);
-        } catch (CartInventoryException $exception) {
-            return $this->stockResponse($exception->issues);
-        } catch (ValidationException $exception) {
-            return response()->json(['message' => $exception->getMessage(), 'errors' => $exception->errors()], 422);
+            $token = $this->paypalToken();
+            $created = Http::timeout(15)->withToken($token)
+                ->withHeaders(['PayPal-Request-Id' => 'create-' . $attempt->capture_request_id])
+                ->post(config('services.paypal.base_url') . '/v2/checkout/orders', [
+                    'intent' => 'CAPTURE', 'purchase_units' => [[
+                        'amount' => ['currency_code' => 'USD', 'value' => (string) $attempt->amount_usd],
+                    ]],
+                ])->throw()->json();
+            if (!is_string($created['id'] ?? null) || !preg_match('/^[A-Za-z0-9-]+$/', $created['id'])) {
+                throw new \RuntimeException('Missing PayPal order ID');
+            }
+            $attempt->update(['paypal_order_id' => $created['id'], 'status' => 'created']);
+            return response()->json(['attempt_id' => $attempt->id, 'order_id' => $created['id']]);
         } catch (\Throwable $exception) {
             report($exception);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Đã có lỗi xảy ra khi đặt hàng. Vui lòng thử lại.',
-            ], 500);
+            $attempt->update(['status' => 'create_failed', 'last_error' => 'Không thể tạo giao dịch PayPal.']);
+            return response()->json(['message' => 'Không thể bắt đầu thanh toán PayPal. Vui lòng thử lại.'], 503);
         }
     }
 
-    private function createOrder(Request $request, string $paymentMethod): Order
+    public function placeOrderPaypal(Request $request)
     {
-        return DB::transaction(function () use ($request, $paymentMethod) {
+        if (!$this->paypalSandboxOnly()) {
+            return response()->json(['message' => 'Thanh toán PayPal chỉ hỗ trợ môi trường Sandbox.'], 503);
+        }
+        $request->validate(['attempt_id' => 'required|integer']);
+        $attempt = PaypalPaymentAttempt::where('user_id', Auth::id())->findOrFail($request->input('attempt_id'));
+        if (!$attempt->paypal_order_id || !in_array($attempt->status, ['created', 'capturing', 'unknown', 'needs_review', 'completed'], true)) {
+            return response()->json(['message' => 'Giao dịch PayPal không hợp lệ.'], 422);
+        }
+        if ($attempt->status === 'completed') {
+            return response()->json(['success' => true, 'message' => 'Đơn hàng đã được ghi nhận.']);
+        }
+        // Serialize capture attempts per customer and re-check the quote before charging.
+        // Persist the intent before contacting PayPal, so an interrupted request is recoverable.
+        DB::transaction(function () use ($attempt) {
+            User::whereKey($attempt->user_id)->lockForUpdate()->firstOrFail();
+            $locked = PaypalPaymentAttempt::whereKey($attempt->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== 'created') {
+                return;
+            }
+            if (PaypalPaymentAttempt::where('user_id', $locked->user_id)->whereKeyNot($locked->id)
+                ->whereIn('status', ['capturing', 'unknown', 'needs_review'])->exists()) {
+                throw ValidationException::withMessages(['payment' => 'Bạn có giao dịch đang được đối soát.']);
+            }
+            $items = CartItem::where('user_id', $locked->user_id)->with('product')->orderBy('product_id')->orderBy('id')->get();
+            if ($this->inventoryIssues($items) !== []) {
+                throw ValidationException::withMessages(['payment' => 'Giỏ hàng đã thay đổi, vui lòng kiểm tra lại.']);
+            }
+            $address = ShippingAddress::where('user_id', $locked->user_id)->findOrFail($locked->address_id);
+            $subtotal = $items->sum(fn ($item) => $item->quantity * $item->product->price);
+            $discount = $locked->discount_code ? app(DiscountCodeService::class)->validateCode($locked->discount_code, $subtotal) : null;
+            $discountAmount = $discount ? $discount->discountAmount($subtotal) : 0;
+            $fingerprint = $this->quoteFingerprint($items, $address, $discount?->code, $subtotal, $discountAmount, $this->shippingFee($address), $locked->user_id);
+            if (!hash_equals($locked->quote_fingerprint, $fingerprint)) {
+                throw ValidationException::withMessages(['payment' => 'Thông tin đơn hàng đã thay đổi, vui lòng báo giá lại.']);
+            }
+            $locked->update(['status' => 'capturing', 'capture_requested_at' => now()]);
+        });
+        $attempt->refresh();
+        $result = $this->reconcilePaypalAttempt($attempt);
+        if ($result === 'completed') {
+            return response()->json(['success' => true, 'message' => 'Đặt hàng thành công.']);
+        }
+        return response()->json(['success' => false, 'message' => 'Giao dịch đang được đối soát. Không thanh toán lại; vui lòng liên hệ cửa hàng nếu trạng thái chưa cập nhật.'], 202);
+    }
+
+    /** Reconcile independently of the browser session; safe to retry with the same capture request ID. */
+    public function reconcilePaypalAttempt(PaypalPaymentAttempt $attempt): string
+    {
+        if ($attempt->status === 'completed') {
+            return 'completed';
+        }
+        if (!$this->paypalSandboxOnly() || !$attempt->paypal_order_id
+            || !in_array($attempt->status, ['capturing', 'unknown', 'needs_review'], true)) {
+            return $attempt->status;
+        }
+        // Claim briefly under a row lock, but never hold a database transaction across HTTP.
+        // A unique lease token fences late workers after a lease expires or is reclaimed.
+        $lease = (string) Str::uuid();
+        $claimed = PaypalPaymentAttempt::whereKey($attempt->id)
+            ->whereIn('status', ['capturing', 'unknown', 'needs_review'])
+            ->where(function ($query) { $query->whereNull('lease_until')->orWhere('lease_until', '<', now()); })
+            ->update(['lease_token' => $lease, 'lease_until' => now()->addMinutes(2)]);
+        if (!$claimed) {
+            return PaypalPaymentAttempt::findOrFail($attempt->id)->status;
+        }
+        $attempt->refresh();
+        try {
+            $token = $this->paypalToken();
+            $base = config('services.paypal.base_url');
+            $url = $base . '/v2/checkout/orders/' . $attempt->paypal_order_id;
+            $details = Http::timeout(15)->withToken($token)->get($url)->throw()->json();
+            if (($details['status'] ?? null) === 'APPROVED' && in_array($attempt->status, ['capturing', 'unknown'], true)) {
+                // Never blindly repeat a capture outside a conservative idempotency window.
+                if (!$attempt->capture_requested_at || \Illuminate\Support\Carbon::parse($attempt->capture_requested_at)->lt(now()->subHour())) {
+                    return $this->finishPaypalAttemptLease($attempt->id, $lease, ['status' => 'needs_review', 'last_error' => 'Yêu cầu capture đã cũ; cần kiểm tra thủ công trước khi xử lý.']);
+                }
+                // Same key on all retries, including after timeouts or process crashes.
+                $details = Http::timeout(15)->withToken($token)->withHeaders([
+                    'PayPal-Request-Id' => $attempt->capture_request_id,
+                    'Prefer' => 'return=representation',
+                ])->post($url . '/capture', (object) [])->throw()->json();
+            }
+            $capture = data_get($details, 'purchase_units.0.payments.captures.0');
+            if (($details['status'] ?? null) !== 'COMPLETED' || data_get($capture, 'status') !== 'COMPLETED') {
+                return $this->finishPaypalAttemptLease($attempt->id, $lease, ['status' => 'unknown', 'last_error' => 'Chưa xác nhận được giao dịch PayPal.']);
+            }
+            $captureId = data_get($capture, 'id');
+            if (!is_string($captureId) || $captureId === '' || data_get($capture, 'amount.currency_code') !== 'USD'
+                || data_get($capture, 'amount.value') !== number_format((float) $attempt->amount_usd, 2, '.', '')) {
+                return $this->finishPaypalAttemptLease($attempt->id, $lease, ['status' => 'needs_review', 'last_error' => 'Thông tin thanh toán không khớp báo giá.']);
+            }
+            $saved = PaypalPaymentAttempt::whereKey($attempt->id)->where('lease_token', $lease)
+                ->whereIn('status', ['capturing', 'unknown', 'needs_review'])->update(['capture_id' => $captureId]);
+            if (!$saved) {
+                return PaypalPaymentAttempt::findOrFail($attempt->id)->status;
+            }
+            $request = Request::create('/checkout/paypal', 'POST', [
+                'address_id' => $attempt->address_id, 'discount_code' => $attempt->discount_code,
+                'transactionID' => $captureId,
+            ]);
+            $this->createOrder($request, 'paypal', $attempt, $lease);
+            return 'completed';
+        } catch (\Throwable $exception) {
+            report($exception);
+            $attempt->refresh();
+            // Capture ID, if present, is persisted before order creation; otherwise the PayPal order ID allows recovery.
+            return $this->finishPaypalAttemptLease($attempt->id, $lease, [
+                'status' => $attempt->capture_id ? 'needs_review' : 'unknown',
+                'last_error' => 'Cần đối soát giao dịch PayPal.',
+            ]);
+        }
+    }
+
+    private function finishPaypalAttemptLease(int $id, string $lease, array $changes): string
+    {
+        PaypalPaymentAttempt::whereKey($id)->where('lease_token', $lease)
+            ->whereIn('status', ['capturing', 'unknown', 'needs_review'])
+            ->update($changes + ['lease_token' => null, 'lease_until' => null]);
+        return PaypalPaymentAttempt::findOrFail($id)->status;
+    }
+
+    private function paypalToken(): string
+    {
+        $token = Http::timeout(15)->asForm()->withBasicAuth(config('services.paypal.client_id'), config('services.paypal.client_secret'))
+            ->post(config('services.paypal.base_url') . '/v1/oauth2/token', ['grant_type' => 'client_credentials'])->throw()->json('access_token');
+        if (!is_string($token) || $token === '') {
+            throw new \RuntimeException('PayPal access token missing');
+        }
+        return $token;
+    }
+
+    private function paypalSandboxOnly(): bool
+    {
+        return config('services.paypal.mode') === 'sandbox'
+            && rtrim((string) config('services.paypal.base_url'), '/') === 'https://api-m.sandbox.paypal.com';
+    }
+
+    private function createOrder(Request $request, string $paymentMethod, ?PaypalPaymentAttempt $attempt = null, ?string $lease = null): Order
+    {
+        return DB::transaction(function () use ($request, $paymentMethod, $attempt, $lease) {
+            // All checkout paths take the customer lock before the attempt lock.
+            $user = User::whereKey($attempt?->user_id ?? Auth::id())->lockForUpdate()->firstOrFail();
+            if ($paymentMethod === 'cash' && PaypalPaymentAttempt::where('user_id', $user->id)->whereIn('status', ['capturing', 'unknown', 'needs_review'])->exists()) {
+                throw ValidationException::withMessages(['payment' => 'Bạn có giao dịch PayPal đang được đối soát. Vui lòng liên hệ cửa hàng trước khi đặt hàng lại.']);
+            }
+            if ($attempt) {
+                $attempt = PaypalPaymentAttempt::whereKey($attempt->id)->lockForUpdate()->firstOrFail();
+                if ($attempt->order_id) {
+                    return Order::findOrFail($attempt->order_id);
+                }
+                if (!$lease || $attempt->lease_token !== $lease) {
+                    throw new \RuntimeException('PayPal reconciliation lease lost');
+                }
+            }
             // Serialize checkout and cart writes for the same customer.
-            $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
             $cartItems = CartItem::where('user_id', $user->id)
                 ->orderBy('product_id')->orderBy('id')->lockForUpdate()->get();
             $products = Product::whereIn('id', $cartItems->pluck('product_id'))
@@ -221,7 +404,11 @@ class CheckoutController extends Controller
                 }
             }
             if ($paymentMethod === 'paypal') {
-                $this->verifyPaypalPayment($request, $total);
+                $fingerprint = $this->quoteFingerprint($cartItems, $address, $discount?->code, $subtotal, $discountAmount, $shippingFee, $user->id);
+                if (!$attempt || !$attempt->capture_id || !hash_equals($attempt->quote_fingerprint, $fingerprint)
+                    || Payment::where('transaction_id', $attempt->capture_id)->exists()) {
+                    throw ValidationException::withMessages(['payment' => 'Giao dịch cần được đối soát.']);
+                }
             }
 
             $order = Order::create([
@@ -264,6 +451,9 @@ class CheckoutController extends Controller
             }
 
             Payment::create($payment);
+            if ($attempt) {
+                $attempt->update(['order_id' => $order->id, 'status' => 'completed', 'last_error' => null, 'lease_token' => null, 'lease_until' => null]);
+            }
             CartItem::where('user_id', $user->id)->whereIn('id', $cartItems->pluck('id'))->delete();
 
             if ($paymentMethod === 'cash') {
@@ -278,30 +468,8 @@ class CheckoutController extends Controller
 
             return $order;
         });
-    }
 
-    private function verifyPaypalPayment(Request $request, float $total): void
-    {
-        $orderId = $request->input('orderID');
-        $captureId = $request->input('transactionID');
-        if (!is_string($orderId) || !preg_match('/^[A-Za-z0-9-]+$/', $orderId) || !is_string($captureId) || $captureId === '') {
-            throw ValidationException::withMessages(['payment' => 'Không xác minh được giao dịch PayPal.']);
         }
-        if (Payment::where('transaction_id', $captureId)->exists()) {
-            throw ValidationException::withMessages(['payment' => 'Giao dịch PayPal đã được sử dụng.']);
-        }
-        $baseUrl = config('services.paypal.base_url');
-        $token = Http::asForm()->withBasicAuth(config('services.paypal.client_id'), config('services.paypal.client_secret'))
-            ->post($baseUrl . '/v1/oauth2/token', ['grant_type' => 'client_credentials'])->throw()->json('access_token');
-        $details = Http::withToken($token)->get($baseUrl . '/v2/checkout/orders/' . $orderId)->throw()->json();
-        $capture = data_get($details, 'purchase_units.0.payments.captures.0');
-        $expected = number_format($total / 23000, 2, '.', '');
-        if (data_get($details, 'status') !== 'COMPLETED' || data_get($capture, 'status') !== 'COMPLETED'
-            || data_get($capture, 'id') !== $captureId || data_get($capture, 'amount.currency_code') !== 'USD'
-            || data_get($capture, 'amount.value') !== $expected) {
-            throw ValidationException::withMessages(['payment' => 'Số tiền hoặc trạng thái giao dịch PayPal không hợp lệ.']);
-        }
-    }
 
     private function inventoryIssues(Collection $cartItems): array
     {

@@ -453,7 +453,11 @@ $(document).ready(function () {
         e.preventDefault();
         let button = $(this);
         let orderId = button.data("id");
-        if (confirm("Bạn có chắc chắn muốn hủy đơn hàng này?")) {
+        let message = String(button.data("paypal")) === "1"
+            ? "Hủy đơn hàng và gửi yêu cầu hoàn tiền PayPal? Trạng thái hoàn tiền sẽ được theo dõi riêng."
+            : "Bạn có chắc chắn muốn hủy đơn hàng này?";
+        if (confirm(message)) {
+            button.prop("disabled", true);
             $.ajaxSetup({
                 headers: {
                     'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
@@ -468,13 +472,15 @@ $(document).ready(function () {
                 success: function (response) {
                     if (response.success) {
                         toastr.success(response.message);
-                        button.remove();
+                        window.location.reload();
                     } else {
                         toastr.error(response.message);
+                        button.prop("disabled", false);
                     }
                 },
                 error: function (xhr, status, error) {
-                    toastr.error('Đã có lỗi xảy ra');
+                    toastr.error(xhr.responseJSON?.message || 'Đã có lỗi xảy ra');
+                    button.prop("disabled", false);
                 }
             });
         }

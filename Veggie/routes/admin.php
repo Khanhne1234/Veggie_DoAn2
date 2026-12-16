@@ -74,6 +74,7 @@ Route::prefix('admin')->group(function () {
             Route::get('/order-detail/{id}', [OrderController::class, 'showOrderDetail'])->name('admin.order_detail');
             Route::post('/order-detail/send-invoice', [OrderController::class, 'sendMailInvoice'])->name('admin.order.sendMail');
             Route::post('/order-detail/cancel-order', [OrderController::class, 'cancelOrder'])->name('admin.order.cancel');
+            Route::post('/orders/{order}/refund/retry', [OrderController::class, 'retryRefund'])->name('admin.orders.refund.retry');
         });
 
         Route::middleware(['check.permission:manage_contacts'])->group(function () {
