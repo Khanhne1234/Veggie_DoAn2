@@ -8,6 +8,14 @@
     const legacyNotice = document.getElementById('legacy-address-notice');
     const legacyLink = document.getElementById('legacy-address-review');
     let quoteSequence = 0;
+    const checkoutItems = document.querySelector('.checkout-summary__items');
+    const money = value => Number(value).toLocaleString('vi-VN') + ' đ';
+    const signature = items => JSON.stringify(items.map(item => [String(item.product_id), Number(item.quantity), Number(item.price)])
+        .sort((a, b) => a[0].localeCompare(b[0])));
+    let lastCartSignature = signature(Array.from(checkoutItems.querySelectorAll('[data-checkout-product]'), item => ({
+        product_id: item.dataset.checkoutProduct, quantity: item.dataset.quantity, price: item.dataset.price,
+    })));
+    let lastAvailability = true;
     window.checkoutQuoteReady = false;
     async function quote() {
         const sequence = ++quoteSequence;
@@ -26,7 +34,6 @@
             const data = await response.json();
             if (sequence !== quoteSequence) return;
             if (!response.ok) throw new Error(data.message || 'Không thể tính tổng tiền.');
-            const money = value => Number(value).toLocaleString('vi-VN') + ' đ';
             document.getElementById('shipping-fee').textContent = money(data.shipping_fee);
             document.getElementById('discount-amount').textContent = data.discount_amount > 0
                 ? '-' + money(data.discount_amount)
@@ -42,6 +49,39 @@
             if (sequence === quoteSequence) message.textContent = exception.message || 'Không thể tính tổng tiền. Vui lòng thử lại.';
         }
     }
+    window.addEventListener('cart:live-update', event => {
+        const cart = event.detail;
+        if (!cart || !Array.isArray(cart.items)) return;
+        const nextSignature = signature(cart.items);
+        const available = cart.can_checkout === true;
+        if (lastCartSignature === nextSignature && lastAvailability === available) return;
+        lastCartSignature = nextSignature;
+        lastAvailability = available;
+
+        // Do not silently accept a changed amount for an in-progress payment.
+        ++quoteSequence;
+        window.checkoutQuoteReady = false;
+        submittedCode.value = '';
+        document.getElementById('shipping-fee').textContent = '—';
+        document.getElementById('discount-amount').textContent = '—';
+        document.querySelector('.totalPrice_Checkout').textContent = '—';
+        const rows = document.createDocumentFragment();
+        cart.items.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'checkout-summary__product';
+            const label = document.createElement('span');
+            label.textContent = item.name + ' × ' + item.quantity;
+            const amount = document.createElement('span');
+            amount.textContent = money(item.subtotal);
+            row.append(label, amount);
+            rows.appendChild(row);
+        });
+        checkoutItems.replaceChildren(rows);
+        document.getElementById('checkout-subtotal').textContent = money(cart.items.reduce((sum, item) => sum + Number(item.subtotal), 0));
+        message.textContent = available
+            ? 'Giỏ hàng hoặc giá đã thay đổi. Vui lòng kiểm tra và nhấn Áp dụng để cập nhật tổng tiền.'
+            : 'Giỏ hàng đã thay đổi hoặc có sản phẩm không đủ hàng. Vui lòng kiểm tra giỏ hàng.';
+    });
     address.addEventListener('change', () => {
         const selected = address.selectedOptions[0];
         const needsReview = selected?.dataset.needsReview === '1';

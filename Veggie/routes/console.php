@@ -4,6 +4,13 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use App\Http\Controllers\Clients\CheckoutController;
 use App\Models\PaypalPaymentAttempt;
+use Illuminate\Support\Facades\Schedule;
+
+// Requires the Laravel scheduler to be running on the host.
+Schedule::command('paypal:reconcile-refunds')->everyFiveMinutes()->withoutOverlapping()
+    ->when(fn () => config('services.paypal.mode') === 'sandbox');
+Schedule::command('paypal:reconcile')->everyFiveMinutes()->withoutOverlapping()
+    ->when(fn () => config('services.paypal.mode') === 'sandbox');
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());

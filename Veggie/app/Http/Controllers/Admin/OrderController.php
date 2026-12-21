@@ -19,6 +19,23 @@ class OrderController extends Controller
         return view('admin.pages.orders', compact('order'));
     }
 
+    public function liveStatus(Request $request)
+    {
+        $data = $request->validate(['order_id' => 'nullable|integer|min:1']);
+        $orders = Order::query()->when(isset($data['order_id']), fn ($query) => $query->whereKey($data['order_id']))
+            ->select(['id', 'status'])->with(['payment:id,order_id,payment_method,status', 'payment.refund:id,payment_id,status,paypal_refund_id'])
+            ->orderBy('id')->get()->map(fn ($order) => [
+                'id' => $order->id,
+                'status' => $order->status,
+                'payment_method' => $order->payment?->payment_method,
+                'payment_status' => $order->payment?->status,
+                'refund_status' => $order->payment?->refund?->status,
+                'refund_id' => $order->payment?->refund?->paypal_refund_id,
+            ]);
+
+        return response()->json(['orders' => $orders])->header('Cache-Control', 'private, no-store');
+    }
+
     public function confirm(Request $request)
     {
         try {
@@ -58,7 +75,7 @@ class OrderController extends Controller
         try {
             Mail::send('admin.email.invoice', compact('order'), function ($message) use ($order) {
                 $message->to($order->user->email);
-                $message->subject('Hóa đơn đặt tour của khách hàng' . $order->shippingAddress->full_name);
+                $message->subject('Hóa đơn đơn hàng #'.$order->id.' - Veggie Shop');
             });
             return response()->json([
                 'success' => true,
@@ -73,11 +90,29 @@ class OrderController extends Controller
     }
     public function cancelOrder(Request $request)
     {
-        $request->validate(['id' => 'required|integer']);
-        $refund = app(OrderCancellation::class)->cancel((int) $request->id);
+        $request->validate(['id' => 'required|integer', 'stock_confirmed' => 'nullable|boolean']);
+        $refund = app(OrderCancellation::class)->cancel((int) $request->id, null, $request->boolean('stock_confirmed'));
         return response()->json(['success' => true, 'message' => $refund
             ? ($refund->status === 'completed' ? 'Đã hủy đơn và hoàn tiền PayPal.' : 'Đã hủy đơn; hoàn tiền PayPal đang xử lý hoặc cần kiểm tra.')
             : 'Hủy đơn hàng thành công']);
+    }
+
+    public function confirmCashPayment(Order $order)
+    {
+        $updated = DB::transaction(function () use ($order) {
+            $order = Order::lockForUpdate()->findOrFail($order->id);
+            $payment = $order->payment()->lockForUpdate()->first();
+            if ($order->status !== 'completed' || !$payment || !in_array($payment->payment_method, ['cash', 'cod'], true) || $payment->status !== 'pending') {
+                return false;
+            }
+            $payment->update(['status' => 'completed', 'paid_at' => now()]);
+            return true;
+        });
+
+        return back()->with('toastr', [
+            'type' => $updated ? 'success' : 'warning',
+            'message' => $updated ? 'Đã xác nhận thu tiền COD.' : 'Không thể xác nhận thu tiền cho đơn hàng này.',
+        ]);
     }
 
     public function retryRefund(Order $order, PaypalRefundService $refunds)

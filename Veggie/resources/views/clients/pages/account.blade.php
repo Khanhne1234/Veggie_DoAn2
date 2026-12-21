@@ -42,7 +42,7 @@
                                                         cùng thông tin tài khoản</span>.</p>
                                             </div>
                                         </div>
-                                        <div class="tab-pane fade" id="liton_tab_orders">
+                                        <div class="tab-pane fade" id="liton_tab_orders" data-orders-status-url="{{ route('account.orders.statuses') }}">
                                             <div class="ltn__myaccount-tab-content-inner">
                                                 <div class="table-responsive"
                                                     style="overflow-x: auto; overflow-y: scroll; max-height: 400px;">
@@ -56,12 +56,12 @@
                                                                 <th>Thao tác</th>
                                                             </tr>
                                                         </thead>
-                                                        <tbody>
+                                                        <tbody data-account-orders>
                                                             @foreach ($orders as $order)
-                                                                <tr>
+                                                                <tr data-order-row-id="{{ $order->id }}">
                                                                     <td>#{{ $order->id }} </td>
                                                                     <td>{{ $order->created_at->format('d/m/Y') }}</td>
-                                                                    <td>
+                                                                    <td data-order-status-id="{{ $order->id }}">
                                                                         @if ($order->status == 'pending')
                                                                             <span class="badge bg-warning">Đang chờ xử
                                                                                 lý</span>
@@ -321,4 +321,5 @@
 
 @push('scripts')
     <script src="{{ asset('assets/clients/js/address-form.js') }}"></script>
+    <script src="{{ asset('assets/clients/js/account-order-status.js') }}?v={{ filemtime(public_path('assets/clients/js/account-order-status.js')) }}" defer></script>
 @endpush

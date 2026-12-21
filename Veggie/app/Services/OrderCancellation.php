@@ -10,9 +10,9 @@ use Illuminate\Support\Str;
 class OrderCancellation
 {
     /** Cancel and restore stock exactly once; the PayPal request happens after commit. */
-    public function cancel(int $id, ?int $ownerId = null): ?PaymentRefund
+    public function cancel(int $id, ?int $ownerId = null, bool $stockConfirmed = false): ?PaymentRefund
     {
-        $refund = DB::transaction(function () use ($id, $ownerId) {
+        $refund = DB::transaction(function () use ($id, $ownerId, $stockConfirmed) {
             $query = Order::whereKey($id)->lockForUpdate();
             if ($ownerId !== null) {
                 $query->where('user_id', $ownerId);
@@ -20,6 +20,11 @@ class OrderCancellation
             $order = $query->firstOrFail();
             $allowed = $ownerId === null ? ['pending', 'processing'] : ['pending'];
             abort_unless(in_array($order->status, $allowed, true), $ownerId === null ? 409 : 404);
+            if ($order->status === 'processing' && !$stockConfirmed) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'stock_confirmed' => 'Vui lòng xác nhận hàng còn trong kho hoặc đã được hoàn về trước khi hủy và cộng lại tồn kho.',
+                ]);
+            }
 
             $payment = $order->payment()->lockForUpdate()->first();
             $refund = null;

@@ -7,6 +7,7 @@ use App\Models\Category;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 
 class CategoryController extends Controller
 {
@@ -83,18 +84,24 @@ class CategoryController extends Controller
     public function DeleteCategory(Request $request)
     {
         try {
-            $category = Category::findOrFail($request->input('category_id'));
+            $category = DB::transaction(function () use ($request) {
+                $category = Category::lockForUpdate()->findOrFail($request->input('category_id'));
+                if (DB::table('products')->where('category_id', $category->id)->exists()) {
+                    return null;
+                }
+                $category->delete();
+                return $category;
+            });
             if (!$category) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Danh mục không tồn tại',
-                ], 404);
+                    'message' => 'Không thể xóa danh mục còn sản phẩm. Hãy chuyển sản phẩm sang danh mục khác trước.',
+                ], 409);
             }
             if ($category->image) {
                 //xóa ảnh cũ
                 Storage::disk('public')->delete($category->image);
             }
-            $category->delete();
             return response()->json([
                 'success' => true,
                 'message' => 'Danh mục đã được xóa thành công!',

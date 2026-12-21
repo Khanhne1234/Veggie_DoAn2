@@ -2,8 +2,8 @@
      <div class="row">
          @forelse ($products as $product)
              <div class="col-xl-4 col-sm-6 col-6">
-                 <div class="ltn__product-item ltn__product-item-3 text-center">
-                    <div class="product-img {{ (int) $product->stock <= 0 ? 'product-out-of-stock' : '' }}">
+                 <div class="ltn__product-item ltn__product-item-3 text-center" data-live-product="{{ $product->id }}">
+                    <div class="product-img {{ (int) $product->stock <= 0 || $product->status !== 'in_stock' ? 'product-out-of-stock' : '' }}">
                          <a href="{{ route('product.detail', $product->slug) }}">
                              <img src="{{ $product->image_url ?? asset('storage/uploads/products/default_product.webp') }}"
                                  alt="{{ $product->name }}">
@@ -17,7 +17,7 @@
                                      </a>
                                  </li>
                                  <li>
-                                     <a href="javascript:void(0)" title="Thêm vào giỏ hàng" class="add-to-cart-btn {{ $product->stock <= 0 ? 'product-add-disabled' : '' }}" aria-disabled="{{ $product->stock <= 0 ? 'true' : 'false' }}"
+                                     <a href="javascript:void(0)" title="Thêm vào giỏ hàng" class="add-to-cart-btn {{ $product->stock <= 0 || $product->status !== 'in_stock' ? 'product-add-disabled' : '' }}" aria-disabled="{{ $product->stock <= 0 || $product->status !== 'in_stock' ? 'true' : 'false' }}"
                                          data-id="{{ $product->id }}">
                                          <i class="fas fa-shopping-cart"></i>
                                      </a>
@@ -37,10 +37,11 @@
                              ])
                          </div>
                          <h2 class="product-title"><a
-                                 href="{{ route('product.detail', $product->slug) }}">{{ $product->name }}</a></h2>
+                                 href="{{ route('product.detail', $product->slug) }}" data-live-name>{{ $product->name }}</a></h2>
                          <div class="product-price">
-                             <span>{{ number_format($product->price, 0, ',', '.') }}VND</span>
+                             <span data-live-price>{{ number_format($product->price, 0, ',', '.') }} VNĐ</span>
                          </div>
+                         <small data-live-stock>{{ $product->status === 'in_stock' && $product->stock > 0 ? 'Còn '.$product->stock : 'Hết hàng' }}</small>
                      </div>
                  </div>
              </div>

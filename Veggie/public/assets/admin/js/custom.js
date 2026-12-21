@@ -27,7 +27,7 @@ $(document).ready(function () {
             success: function (response) {
                 if (response.success) {
                     toastr.success(response.message);
-                    window.setTimeout(function () { window.location.reload(); }, 500);
+                    window.setTimeout(function () { window.dispatchEvent(new Event('admin-list-changed')); }, 100);
                 } else {
                     toastr.error(response.message);
                 }
@@ -58,7 +58,7 @@ $(document).ready(function () {
             success: function (response) {
                 if (response.success) {
                     toastr.success(response.message);
-                    window.setTimeout(function () { window.location.reload(); }, 500);
+                    window.setTimeout(function () { window.dispatchEvent(new Event('admin-list-changed')); }, 100);
                 } else {
                     toastr.error(response.message);
                 }
@@ -89,7 +89,7 @@ $(document).ready(function () {
             reader.readAsDataURL(file);
         }
     });
-    $('.category-image').change(function () {
+    $(document).on('change', '.category-image', function () {
         let file = this.files[0];
         let categoryId = $(this).data('id');
         if (file) {
@@ -132,35 +132,10 @@ $(document).ready(function () {
             success: function (response) {
                 if (response.success) {
                     toastr.success(response.message);
-                    let categoryId = response.data.id;
-
-                    //Regenerate new html for update row
-                    let newRow = `
-                    <tr id="category-row-${categoryId}">
-                        <td>
-                            <img src="${response.data.image}" alt="${response.data.name}" class="img-thumbnail" style="width: 80px; height: 60px; object-fit: cover;">
-                        </td>
-                        <td>${response.data.name}</td>
-                        <td>${response.data.slug}</td>
-                        <td>${response.data.description}</td>
-                        <td>
-                             <a class="btn btn-app btn-update-category" data-toggle="modal" data-target="#modalUpdate-${categoryId}">
-                                <i class="fa fa-edit"></i>
-                                Chỉnh sửa
-                            </a>
-                        </td>
-                        <td>
-                            <a class="btn btn-app btn-delete-category" data-id="${categoryId}">
-                                <i class="fa fa-trash"></i>
-                                Xóa
-                            </a>
-                        </td>
-                    </tr>
-                    `
-                    //Replace old row with new row
-                    $('#category-row-' + categoryId).replaceWith(newRow);
-                    //Close modal update
-                    $('#modalUpdate-' + categoryId).modal('hide');
+                    const modal = $('#modalUpdate-' + response.data.id);
+                    modal.removeAttr('data-live-dirty');
+                    modal.modal('hide');
+                    window.setTimeout(function () { window.dispatchEvent(new Event('admin-list-changed')); }, 600);
                 } else {
                     toastr.error(response.message);
                 }
@@ -195,9 +170,12 @@ $(document).ready(function () {
                 success: function (response) {
                     if (response.success) {
                         toastr.success(response.message);
-                        row.fadeOut(500, function () {
-                            $(this).remove();
-                        });
+                        const table = $('#datatable-buttons');
+                        if ($.fn.DataTable && $.fn.DataTable.isDataTable(table)) {
+                            table.DataTable().row(row).remove().draw(false);
+                        } else {
+                            row.remove();
+                        }
                         // Xóa modal liên quan
                         $('#modalUpdate-' + categoryId).remove();
                     } else {
@@ -205,7 +183,7 @@ $(document).ready(function () {
                     }
                 },
                 error: function (xhr, status, error) {
-                    toastr.error('Đã có lỗi xảy ra');
+                    toastr.error(xhr.responseJSON?.message || 'Đã có lỗi xảy ra');
                 }
             });
         }
@@ -371,13 +349,19 @@ $(document).ready(function () {
                 success: function (response) {
                     if (response.success) {
                         toastr.success(response.message);
-                        $('#product-row-' + productId).remove();
+                        const row = $('#product-row-' + productId);
+                        const table = $('#datatable-buttons');
+                        if ($.fn.DataTable && $.fn.DataTable.isDataTable(table)) {
+                            table.DataTable().row(row).remove().draw(false);
+                        } else {
+                            row.remove();
+                        }
                     } else {
                         toastr.error(response.message);
                     }
                 },
                 error: function (xhr, status, error) {
-                    toastr.error('Đã có lỗi xảy ra');
+                    toastr.error(xhr.responseJSON?.message || 'Đã có lỗi xảy ra');
                 }
             });
         }
@@ -404,8 +388,9 @@ $(document).ready(function () {
                 success: function (response) {
                     if (response.success) {
                         toastr.success(response.message);
-                        button.closest("tr").find(".status-order").html(`<span class=" custom-badge badge badge-warning">Đang vận chuyển</span>`);
+                        button.closest("tr").find(".status-order").html(`<span class=" custom-badge badge badge-warning">Đang xử lý</span>`);
                         button.hide();
+                        window.dispatchEvent(new Event('admin-order-state-changed'));
                     } else {
                         toastr.error(response.message);
                     }
@@ -436,8 +421,6 @@ $(document).ready(function () {
                 success: function (response) {
                     if (response.success) {
                         toastr.success(response.message);
-                        button.closest("tr").find(".status-order").html(`<span class=" custom-badge badge badge-warning">Đang vận chuyển</span>`);
-                        button.hide();
                     } else {
                         toastr.error(response.message);
                     }
@@ -457,6 +440,10 @@ $(document).ready(function () {
             ? "Hủy đơn hàng và gửi yêu cầu hoàn tiền PayPal? Trạng thái hoàn tiền sẽ được theo dõi riêng."
             : "Bạn có chắc chắn muốn hủy đơn hàng này?";
         if (confirm(message)) {
+            const stockConfirmed = String(button.data("processing")) === "1";
+            if (stockConfirmed && !confirm('Xác nhận hàng vẫn còn trong kho hoặc đã hoàn về kho? Hệ thống sẽ cộng lại tồn kho khi hủy.')) {
+                return;
+            }
             button.prop("disabled", true);
             $.ajaxSetup({
                 headers: {
@@ -467,12 +454,14 @@ $(document).ready(function () {
                 url: `/admin/order-detail/cancel-order`,
                 type: 'POST',
                 data: {
-                    id: orderId
+                    id: orderId,
+                    stock_confirmed: stockConfirmed ? 1 : 0
                 },
                 success: function (response) {
                     if (response.success) {
                         toastr.success(response.message);
-                        window.location.reload();
+                        window.dispatchEvent(new Event('admin-order-state-changed'));
+                        button.prop("disabled", false);
                     } else {
                         toastr.error(response.message);
                         button.prop("disabled", false);
@@ -493,8 +482,13 @@ $(document).ready(function () {
     if (window.CKEDITOR) {
         CKEDITOR.config.versionCheck = false;
     }
+    let contactReplySending = false;
+
     // Ghi đè handler compose từ custom.min.js để dùng callback slideToggle
     $('#compose, .compose-close').off('click').on('click', function () {
+        if (contactReplySending) {
+            return;
+        }
         $('.compose').slideToggle(400, function () {
             // Callback chạy SAU animation hoàn tất
             if ($('.compose').is(':visible') && !CKEDITOR.instances['editor-contact']) {
@@ -503,6 +497,10 @@ $(document).ready(function () {
         });
     });
     $(document).on("click", ".contact-item", function (e) {
+        if (contactReplySending) {
+            toastr.info('Đang gửi phản hồi, vui lòng chờ.');
+            return;
+        }
         //Get contact data form click item
         let contacName = $(this).data("name");
         let contactEmail = $(this).data("email");
@@ -515,12 +513,11 @@ $(document).ready(function () {
         $(".mail_view .view-mail p").text(contactMessage);
 
         $(".mail_view").show();
-        console.log(contactIsReplied);
         if (contactIsReplied != 0) {
             $("#compose").hide();
+            $(".send-reply-contact").removeAttr("data-id");
+            $(".compose").hide();
         } else {
-            //Add atribute data-email to button reply
-            $(".send-reply-contact").attr("data-email", contactEmail);
             $(".send-reply-contact").attr("data-id", contactId);
             $("#compose").show();
         }
@@ -528,8 +525,14 @@ $(document).ready(function () {
     $(document).on("click", ".send-reply-contact", function (e) {
         e.preventDefault();
         let button = $(this);
-        let contactEmail = button.data("email");
-        let contactId = button.data("id");
+        if (contactReplySending) {
+            return;
+        }
+        let contactId = button.attr("data-id");
+        if (!contactId) {
+            toastr.error('Vui lòng chọn liên hệ cần phản hồi');
+            return;
+        }
         let editorInstance = CKEDITOR.instances['editor-contact'];
         if (!editorInstance) {
             toastr.error('Editor chưa sẵn sàng, vui lòng thử lại');
@@ -540,6 +543,8 @@ $(document).ready(function () {
             toastr.error('Vui lòng nhập nội dung phản hồi');
             return;
         }
+        contactReplySending = true;
+        button.prop('disabled', true).attr('aria-busy', 'true').text('Đang gửi...');
         $.ajaxSetup({
             headers: {
                 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content')
@@ -550,7 +555,6 @@ $(document).ready(function () {
             type: 'POST',
             data: {
                 contact_id: contactId,
-                email: contactEmail,
                 message: message
             },
             success: function (response) {
@@ -563,18 +567,22 @@ $(document).ready(function () {
 
                     let contactItem = $(".contact-item[data-id='" + contactId + "']");
                     contactItem.attr("data-is_replied", 1);
+                    contactItem.data("is_replied", 1);
                     contactItem.find("i.fa-circle").css("color", "green");
 
 
-                    $(".compose").slideToggle();
-                    button.removeAttr("data-email");
+                    $(".compose").slideUp();
                     button.removeAttr("data-id");
                 } else {
                     toastr.error(response.message);
                 }
             },
             error: function (xhr, status, error) {
-                toastr.error('Đã có lỗi xảy ra');
+                toastr.error('Không thể xác nhận kết quả gửi. Vui lòng kiểm tra trước khi thử lại.');
+            },
+            complete: function () {
+                contactReplySending = false;
+                button.prop('disabled', false).removeAttr('aria-busy').text('Gửi');
             }
         });
     });

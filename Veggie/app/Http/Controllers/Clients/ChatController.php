@@ -130,8 +130,8 @@ class ChatController extends Controller
                 ."- Khi trả lời về sản phẩm, dùng thông tin từ DANH SÁCH SẢN PHẨM bên dưới.\n"
                 ."- Định dạng giá tiền bằng VNĐ với dấu chấm phân cách hàng nghìn.\n"
                 ."- Dùng emoji phù hợp để tạo cảm giác thân thiện.\n"
-                ."- Phí giao hàng: 15.000 VNĐ. Miễn phí ship cho đơn từ 300.000 VNĐ.\n"
-                ."- Giao hàng nội thành trong 2 giờ.\n"
+                ."- Phí giao hàng được tính theo địa chỉ và hiển thị ở bước thanh toán. Không tự hứa thời gian giao hoặc miễn phí giao hàng.\n"
+                ."- Không có quyền tra cứu trạng thái đơn trong cuộc hội thoại; hướng dẫn khách xem mục đơn hàng hoặc liên hệ cửa hàng.\n"
                 ."- Chỉ trả lời đúng sản phẩm hoặc danh mục khách đang hỏi; không thay thế bằng danh mục khác.\n"
                 ."- Nếu không có sản phẩm phù hợp trong danh sách, hãy nói rõ là cửa hàng chưa có hoặc đang hết hàng.\n\n"
                 ."DANH SÁCH SẢN PHẨM HIỆN CÓ:\n"
@@ -332,7 +332,14 @@ class ChatController extends Controller
     {
         $text = Str::lower(Str::ascii($userText));
 
-        if (preg_match('/\b(xin chao|chao|hello|hi)\b/u', $text)) {
+        // Only handle a standalone thank-you here. A message that also asks a
+        // question must continue through the normal product/AI reply flow.
+        $politeText = trim(preg_replace('/[^a-z0-9]+/', ' ', $text) ?? '');
+        if (preg_match('/^(?:(?:da|vang|ok|a) )*(?:cam on|thanks?|thank you)(?: (?:ban|shop|veggie|bot|anh|chi|em|minh|nhe|nha|a|nhieu|rat|lam|nhiu|b))*$/', $politeText)) {
+            return 'Không có gì ạ! Rất vui được hỗ trợ bạn. Nếu cần tìm sản phẩm hoặc hỏi thêm về đơn hàng, bạn cứ nhắn mình nhé!';
+        }
+
+        if (preg_match('/^(?:xin )?(?:chao|hello|hi)(?: (?:ban|shop|veggie|bot|anh|chi|em|a|nhe|nha))*$/', $politeText)) {
             return 'Xin chào! Chúc bạn một ngày tốt lành. Mình có thể hỗ trợ bạn tìm rau củ, trái cây, thịt, cá và các sản phẩm khác của Veggie nhé!';
         }
 
@@ -345,16 +352,24 @@ class ChatController extends Controller
                 .'Bạn muốn tìm hiểu nội dung nào trước?';
         }
 
+        if (str_contains($text, 'don hang') && preg_match('/\b(o dau|trang thai|tinh trang|theo doi|chua|khi nao|bao gio|den dau|huy)\b/', $text)) {
+            return 'Mình chưa thể tra cứu trạng thái đơn hàng trong cuộc trò chuyện này. Bạn hãy xem mục Đơn hàng trong tài khoản hoặc liên hệ cửa hàng để được hỗ trợ nhé!';
+        }
+
         if (str_contains($text, 'thanh toan') || str_contains($text, 'paypal')) {
             return 'Veggie hiện hỗ trợ thanh toán khi nhận hàng (COD) và thanh toán trực tuyến qua PayPal nếu phương thức này hiển thị ở bước thanh toán. Bạn chỉ cần thêm sản phẩm vào giỏ, nhập địa chỉ nhận hàng rồi chọn phương thức thanh toán phù hợp nhé! 💳';
         }
 
-        if (str_contains($text, 'dat hang') || str_contains($text, 'mua hang') || str_contains($text, 'don hang')) {
-            return 'Để đặt hàng, bạn hãy thêm sản phẩm vào giỏ hàng, mở Giỏ hàng, kiểm tra số lượng, nhập địa chỉ nhận hàng và bấm Đặt hàng. Sau đó chọn phương thức thanh toán để hoàn tất nhé!';
+        if (str_contains($text, 'ship') || str_contains($text, 'giao hang') || str_contains($text, 'van chuyen')) {
+            return 'Phí giao hàng được tính theo địa chỉ nhận và hiển thị ở bước thanh toán. Để biết thời gian giao hàng cụ thể, bạn vui lòng liên hệ cửa hàng nhé!';
         }
 
-        if (str_contains($text, 'ship') || str_contains($text, 'giao hang') || str_contains($text, 'van chuyen')) {
-            return 'Veggie giao hàng nhanh nội thành trong vòng 2 giờ. Phí ship 15.000 VNĐ, miễn phí cho đơn từ 300.000 VNĐ!';
+        if (str_contains($text, 'don hang') && ! str_contains($text, 'dat hang')) {
+            return 'Mình chưa thể tra cứu trạng thái đơn hàng trong cuộc trò chuyện này. Bạn hãy xem mục Đơn hàng trong tài khoản hoặc liên hệ cửa hàng để được hỗ trợ nhé!';
+        }
+
+        if (str_contains($text, 'dat hang') || str_contains($text, 'mua hang')) {
+            return 'Để đặt hàng, bạn hãy thêm sản phẩm vào giỏ, kiểm tra số lượng, nhập địa chỉ nhận hàng và chọn phương thức thanh toán. Sau đó bấm nút đặt hàng hoặc thanh toán tương ứng để hoàn tất nhé!';
         }
 
         if (str_contains($text, 'khuyen mai') || str_contains($text, 'uu dai') || str_contains($text, 'giam gia')) {
@@ -404,7 +419,7 @@ class ChatController extends Controller
     private function fallbackReply(string $userText): string
     {
         return $this->buildLocalReply($userText, true)
-            ?? 'Cảm ơn bạn đã liên hệ Veggie! Hiện tại hệ thống AI đang bảo trì, vui lòng thử lại sau hoặc gọi Hotline: 1900-VEGGIE nhé! 💚';
+            ?? 'Mình chưa hiểu rõ yêu cầu của bạn. Bạn có thể nói rõ tên sản phẩm hoặc vấn đề cần hỗ trợ, hoặc liên hệ cửa hàng qua trang Liên hệ nhé!';
     }
 
     /**

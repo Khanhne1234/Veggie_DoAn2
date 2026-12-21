@@ -14,6 +14,26 @@ use Illuminate\Support\Facades\Storage;
 
 class ProductController extends Controller
 {
+    public function live(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => 'required|array|min:1|max:100',
+            'ids.*' => 'required|integer|min:1',
+        ]);
+
+        $products = Product::whereIn('id', array_unique($validated['ids']))
+            ->get(['id', 'name', 'price', 'stock', 'status'])
+            ->map(fn ($product) => [
+                'id' => $product->id,
+                'name' => $product->name,
+                'price' => (float) $product->price,
+                'stock' => max(0, (int) $product->stock),
+                'available' => $product->status === 'in_stock' && $product->stock > 0,
+            ]);
+
+        return response()->json(['products' => $products])->header('Cache-Control', 'no-store, private');
+    }
+
     public function index()
     {
         $categories = Category::with('products')->get();

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Clients;
 use App\Http\Controllers\Controller;
 use App\Models\ShippingAddress;
 use App\Models\Order;
+use App\Models\PaypalPaymentAttempt;
 use App\Models\User;
 use App\Services\LocationDirectory;
 use Illuminate\Http\Request;
@@ -231,7 +232,9 @@ class AccountController extends Controller
         $deleted = DB::transaction(function () use ($id) {
             $user = User::whereKey(Auth::id())->lockForUpdate()->firstOrFail();
             $address = ShippingAddress::where('user_id', $user->id)->lockForUpdate()->findOrFail($id);
-            if (Order::where('shipping_address_id', $address->id)->exists()) {
+            if (Order::where('shipping_address_id', $address->id)->exists()
+                || PaypalPaymentAttempt::where('address_id', $address->id)
+                    ->whereIn('status', ['capturing', 'unknown', 'needs_review'])->exists()) {
                 return false;
             }
 
@@ -239,7 +242,7 @@ class AccountController extends Controller
             return true;
         });
         if (!$deleted) {
-            $message = 'Không thể xóa địa chỉ đã được sử dụng trong đơn hàng.';
+            $message = 'Không thể xóa địa chỉ đang được sử dụng trong đơn hàng hoặc giao dịch thanh toán đang xử lý.';
             if ($request->ajax()) {
                 return response()->json(['success' => false, 'message' => $message], 422);
             }

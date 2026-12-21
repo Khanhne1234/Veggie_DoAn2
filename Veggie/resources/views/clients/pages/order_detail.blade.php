@@ -8,8 +8,20 @@
         $subtotal = $order->orderItems->sum(fn ($item) => $item->price * $item->quantity);
         $refund = $order->payment?->refund;
     @endphp
-    <section class="liton_shoping-cart-area mb-120 order-detail-page">
+    <section class="liton_shoping-cart-area mb-120 order-detail-page" data-order-status-url="{{ route('orders.status', $order->id) }}">
         <div class="container mt-4">
+            @if ((string) session('checkout_success_order_id') === (string) $order->id)
+                <div class="alert alert-success" role="status">
+                    <strong>Đặt hàng thành công!</strong>
+                    @if ($order->payment && $order->payment->payment_method === 'paypal' && $order->payment->status === 'completed')
+                        Thanh toán PayPal đã được xác nhận. Bạn có thể theo dõi đơn hàng bên dưới.
+                    @elseif ($order->payment && in_array($order->payment->payment_method, ['cash', 'cod'], true))
+                        Bạn sẽ thanh toán khi nhận hàng. Bạn có thể theo dõi đơn hàng bên dưới.
+                    @else
+                        Bạn có thể theo dõi đơn hàng bên dưới.
+                    @endif
+                </div>
+            @endif
             <div class="order-detail-card">
                 <div class="order-detail-header">
                     <h3>Chi tiết đơn hàng #{{ $order->id }}</h3>
@@ -19,7 +31,7 @@
                 <div class="order-summary-grid">
                     <div class="order-summary-item">
                         <span class="summary-label">Trạng thái</span>
-                        <div class="summary-value">
+                        <div class="summary-value" data-order-status role="status" aria-live="polite">
                             @if ($order->status == 'pending')
                                 <span class="badge bg-warning">Đang chờ xử lý</span>
                             @elseif ($order->status == 'processing')
@@ -56,23 +68,21 @@
                     </div>
                 </div>
 
-                @if ($refund)
-                    <div class="refund-status" role="status">
+                    <div class="refund-status" role="status" data-refund-status @unless($refund) hidden @endunless>
                         <div>
                             <span class="refund-status__label">Hoàn tiền PayPal</span>
-                            @if ($refund->status === 'completed')
-                                <strong>Đã hoàn tiền</strong>
-                                <p>PayPal đã xác nhận hoàn tiền cho giao dịch này.</p>
-                            @elseif (in_array($refund->status, ['failed', 'unknown'], true))
-                                <strong>Đang kiểm tra hoàn tiền</strong>
-                                <p>Trạng thái hoàn tiền cần được cửa hàng kiểm tra. Vui lòng liên hệ cửa hàng nếu cần hỗ trợ.</p>
+                            @if ($refund?->status === 'completed')
+                                <strong data-refund-title>Đã hoàn tiền</strong>
+                                <p data-refund-description>PayPal đã xác nhận hoàn tiền cho giao dịch này.</p>
+                            @elseif (in_array($refund?->status, ['failed', 'unknown'], true))
+                                <strong data-refund-title>Đang kiểm tra hoàn tiền</strong>
+                                <p data-refund-description>Trạng thái hoàn tiền cần được cửa hàng kiểm tra. Vui lòng liên hệ cửa hàng nếu cần hỗ trợ.</p>
                             @else
-                                <strong>Đang xử lý hoàn tiền</strong>
-                                <p>Cửa hàng đã ghi nhận yêu cầu hoàn tiền. Vui lòng kiểm tra lại sau hoặc liên hệ cửa hàng để được hỗ trợ.</p>
+                                <strong data-refund-title>Đang xử lý hoàn tiền</strong>
+                                <p data-refund-description>Cửa hàng đã ghi nhận yêu cầu hoàn tiền. Vui lòng kiểm tra lại sau hoặc liên hệ cửa hàng để được hỗ trợ.</p>
                             @endif
                         </div>
                     </div>
-                @endif
             </div>
 
             <div class="order-detail-card mt-4">
@@ -129,7 +139,7 @@
                     <div class="shipping-item"><span>Tỉnh/Thành phố:</span> {{ $shipping['city'] ?? $order->shippingAddress?->city ?? 'Không có dữ liệu' }}</div>
                 </div>
 
-                @if ($order->status == 'pending')
+                <div data-order-cancel @unless($order->status === 'pending') hidden @endunless>
                     @if ($order->payment?->payment_method === 'paypal')
                         <p class="cancel-order-note">Khi hủy đơn, yêu cầu hoàn tiền PayPal sẽ được xử lý riêng. Bạn có thể theo dõi trạng thái hoàn tiền tại đây.</p>
                     @endif
@@ -139,19 +149,18 @@
                         @method('POST')
                         <button type="submit" class="btn btn-danger mt-3">Hủy đơn hàng</button>
                     </form>
-                @endif
-                @if ($order->status == 'processing')
+                </div>
+                <div data-order-received @unless($order->status === 'processing') hidden @endunless>
                     <form action="{{ route('orders.received', $order->id) }}" method="POST" class="received-order-form"
                         onsubmit="return confirm('Đã nhận được đơn hàng');">
                         @csrf
                         @method('POST')
                         <button type="submit" class="btn btn-success mt-3">Đã nhận được hàng</button>
                     </form>
-                @endif
+                </div>
             </div>
 
-            @if ($order->status == 'completed')
-                <div class="order-detail-card mt-4">
+                <div class="order-detail-card mt-4" data-order-review @unless($order->status === 'completed') hidden @endunless>
                     <div class="order-section-head">
                         <h4>Đánh giá sản phẩm</h4>
                     </div>
@@ -177,7 +186,10 @@
                         </table>
                     </div>
                 </div>
-            @endif
         </div>
     </section>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('assets/clients/js/order-live.js') }}?v={{ filemtime(public_path('assets/clients/js/order-live.js')) }}" defer></script>
+@endpush

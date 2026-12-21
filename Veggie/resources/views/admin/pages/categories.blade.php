@@ -43,7 +43,7 @@
                                                             Dữ liệu được hiển thị dưới dang bảng, hỗ trợ tìm kiếm, sắp xếp
                                                             và thao tác nhanh.
                                                         </p>
-                                                        <table id="datatable-buttons"
+                                                        <table id="datatable-buttons" data-admin-live-table="categories"
                                                             class="table table-striped table-bordered" style="width:100%">
                                                             <thead>
                                                                 <tr>

@@ -53,7 +53,17 @@
 
 </head>
 
-<body class="nav-md">
+@php
+    $liveListRoutes = [
+        'admin.products.index' => 'admin.live.products',
+        'admin.categories.index' => 'admin.live.categories',
+        'admin.users' => 'admin.live.users',
+        'admin.discounts.index' => 'admin.live.discounts',
+        'admin.notifications.index' => 'admin.live.notifications',
+    ];
+    $liveRoute = $liveListRoutes[Route::currentRouteName()] ?? 'admin.live.navigation';
+@endphp
+<body class="nav-md" data-admin-live-fragment-url="{{ route($liveRoute, request()->query()) }}">
     <div class="container body">
         <div class="main_container">
             @include('admin.partials.side_bar')
@@ -108,6 +118,10 @@
     <!-- Custom Theme Scripts -->
     <script src="{{ asset('assets/admin/build/js/custom.js') }}"></script>
     <script src="{{ asset('assets/admin/js/custom.js') }}"></script>
+    <script src="{{ asset('assets/admin/js/live-lists.js') }}?v={{ filemtime(public_path('assets/admin/js/live-lists.js')) }}" defer></script>
+    @if (request()->routeIs('admin.orders.index', 'admin.order_detail'))
+        <script src="{{ asset('assets/admin/js/live-orders.js') }}?v={{ filemtime(public_path('assets/admin/js/live-orders.js')) }}" defer></script>
+    @endif
 
     <script>
         toastr.options = {
@@ -141,8 +155,15 @@
                     const hasNewOrder = latest.latest_order_id !== current.orders;
                     const hasNewContact = latest.latest_contact_id !== current.contacts;
 
-                    if (hasNewOrder || hasNewContact) {
-                        window.location.reload();
+                    if (hasNewOrder) {
+                        current.orders = latest.latest_order_id;
+                        @if (!request()->routeIs('admin.orders.index'))
+                            toastr.info('Có đơn hàng mới. Vào danh sách đơn hàng để xem.');
+                        @endif
+                    }
+                    if (hasNewContact) {
+                        current.contacts = latest.latest_contact_id;
+                        toastr.info('Có liên hệ mới. Tải lại danh sách để xem.');
                     }
                 } catch (error) {
                     // A later poll will retry if the connection is temporarily unavailable.
@@ -152,6 +173,15 @@
             }, 5000);
         })();
     </script>
+    @if (session('toastr'))
+        @php
+            $toast = session('toastr');
+            $toastType = in_array($toast['type'] ?? '', ['success', 'error', 'info', 'warning'], true)
+                ? $toast['type'] : 'info';
+        @endphp
+        <script>toastr[@json($toastType)](@json($toast['message'] ?? ''));</script>
+    @endif
+
     @if (session('success'))
         <script>
             toastr.success(@json(session('success')));

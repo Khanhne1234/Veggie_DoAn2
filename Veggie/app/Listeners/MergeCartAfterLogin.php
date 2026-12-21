@@ -24,6 +24,9 @@ class MergeCartAfterLogin
     public function handle(Login $event): void
     {
         $user = $event->user;
+        if ($event->guard !== 'web' || $user->status !== 'active' || $user->role?->name !== 'customer') {
+            return;
+        }
         $sessionCart = Session::get('cart', []);
         if(!empty($sessionCart)) {
            foreach($sessionCart as $productId => $cartItem) {

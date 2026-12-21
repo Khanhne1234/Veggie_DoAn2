@@ -150,7 +150,7 @@
                         <div class="checkout-summary__card">
                             <div class="checkout-summary__items">
                                 @foreach ($cartItems as $item)
-                                    <div class="checkout-summary__product">
+                                    <div class="checkout-summary__product" data-checkout-product="{{ $item->product_id }}" data-quantity="{{ $item->quantity }}" data-price="{{ $item->product->price }}">
                                         <span>{{ $item->product->name }} <span class="checkout-summary__quantity">× {{ $item->quantity }}</span></span>
                                         <span>{{ number_format($item->quantity * $item->product->price, 0, ',', '.') }} đ</span>
                                     </div>
@@ -169,14 +169,14 @@
                                     </select>
                                 @endif
                                 <div class="checkout-summary__code">
-                                    <input id="discount-code" type="text" placeholder="Nhập mã giảm giá" value="{{ old('discount_code') }}" autocomplete="off">
+                                    <input id="discount-code" type="text" placeholder="Nhập mã giảm giá(nếu có)" value="{{ old('discount_code') }}" autocomplete="off">
                                     <button type="button" id="apply-discount">Áp dụng</button>
                                 </div>
                                 <p id="quote-message" role="status" aria-live="polite"></p>
                             </div>
 
                             <div class="checkout-summary__amounts">
-                                <div><span>Tạm tính</span><span>{{ number_format($totalPrice, 0, ',', '.') }} đ</span></div>
+                                <div><span>Tạm tính</span><span id="checkout-subtotal">{{ number_format($totalPrice, 0, ',', '.') }} đ</span></div>
                                 <div><span>Phí vận chuyển</span><span id="shipping-fee">{{ number_format(15000, 0, ',', '.') }} đ</span></div>
                                 <div><span>Giảm giá</span><span id="discount-amount">0 đ</span></div>
                             </div>

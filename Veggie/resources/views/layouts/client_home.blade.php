@@ -29,7 +29,7 @@
     <link rel="stylesheet" href="{{ asset('assets/clients/css/custom.css') }}">
 </head>
 
-<body>
+<body data-product-live-url="{{ route('products.live') }}">
     <div class="body-wrapper">
         @include('clients.partials.header_home')
         <main>
@@ -79,6 +79,8 @@
     @endif
     <!--Javascript-->
     <script src="{{ asset('assets/clients/js/custom.js') }}"></script>
+    <script src="{{ asset('assets/clients/js/cart-live.js') }}?v={{ filemtime(public_path('assets/clients/js/cart-live.js')) }}" defer></script>
+    <script src="{{ asset('assets/clients/js/product-live.js') }}?v={{ filemtime(public_path('assets/clients/js/product-live.js')) }}" defer></script>
     @include('clients.partials.chat_ai')
 </body>
 

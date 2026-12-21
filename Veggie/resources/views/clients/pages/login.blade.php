@@ -37,6 +37,12 @@
                                     <a href="{{ route('password.request') }}"><small>BẠN QUÊN MẬT KHẨU?</small></a>
                                 </div>
                             </form>
+                            <form action="{{ route('activation.resend') }}" method="post" class="mt-4">
+                                @csrf
+                                <label for="activation-email">Chưa nhận được email kích hoạt?</label>
+                                <input id="activation-email" type="email" name="email" placeholder="Địa chỉ email đã đăng ký" required>
+                                <button class="btn btn-secondary" type="submit">Gửi lại email kích hoạt</button>
+                            </form>
                         </div>
                     </div>
                     <div class="col-lg-6">

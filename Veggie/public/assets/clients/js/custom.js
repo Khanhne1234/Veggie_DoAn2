@@ -487,6 +487,10 @@ $(document).ready(function () {
     //Add to cart
     $(document).on("click", ".add-to-cart-btn", function (e) {
         e.preventDefault();
+        if ($(this).attr('aria-disabled') === 'true') {
+            showInventoryWarning('Sản phẩm hiện không còn hàng.');
+            return;
+        }
         let productId = $(this).data("id");
         let productCard = $(this).closest(".ltn__product-item, .product-item");
         if (!productCard.length) productCard = $(this).closest(".col-lg-4, .col-md-6");
@@ -533,24 +537,7 @@ $(document).ready(function () {
      * **************************/
     //Mini cart page - update quantity
     $(".mini-cart-icon").on("click", function (e) {
-        $.ajax({
-            url: "/mini-cart",
-            type: "GET",
-            success: function (response) {
-                if (response.status) {
-                    $("#ltn__utilize-cart-menu .ltn__utilize-menu-inner").html(
-                        response.html,
-                    );
-                } else {
-                    toastr.error("Lỗi khi cập nhật giỏ hàng!", "Lỗi", {
-                        timeOut: 5000,
-                        extendedTimeOut: 2000,
-                        closeButton: true,
-                        progressBar: true,
-                    });
-                }
-            },
-        });
+        window.dispatchEvent(new Event("cart-refresh-requested"));
     });
     //Xóa sản phẩm khỏi giỏ hàng
     $(document).on("click", ".mini-cart-item-delete", function () {
@@ -566,8 +553,7 @@ $(document).ready(function () {
             data: { product_id: productId },
             success: function (response) {
                 if (response.status) {
-                    $("#cart_count").text(response.cart_count);
-                    $(".mini-cart-icon").click(); // Tải lại mini cart sau khi xóa sản phẩm
+                    renderInventoryCart(response);
                 }
             },
         });
@@ -796,12 +782,14 @@ $(document).ready(function () {
             : null;
 
         if (!response.ok || !responseData) {
-            throw new Error(
+            const error = new Error(
                 responseData?.message ||
                     (response.status === 419
                         ? "Phien dang nhap da het han. Vui long tai lai trang."
                         : "Khong the hoan tat thanh toan PayPal."),
             );
+            error.paypalTerminalFailure = responseData?.terminal_failed === true;
+            throw error;
         }
 
         return responseData;
@@ -859,13 +847,20 @@ $(document).ready(function () {
                         })
                             .then((data) => {
                                 if (data.success) {
-                                    toastr.success(data.message, "Thành công");
-                                    window.location.href = "/account"; // Chuyển hướng đến trang lịch sử đơn hàng
+                                    if (typeof data.redirect_url === 'string' && data.redirect_url) {
+                                        window.location.assign(data.redirect_url);
+                                    } else {
+                                        toastr.warning('Đơn hàng đã được ghi nhận, nhưng không thể mở trang chi tiết. Vui lòng kiểm tra mục Đơn hàng trong tài khoản; không thanh toán lại.', 'Thông báo', { timeOut: 0, extendedTimeOut: 0 });
+                                    }
                                 } else {
                                     toastr.warning(data.message, "Đang đối soát", { timeOut: 0, extendedTimeOut: 0 });
                                 }
                             })
                             .catch(function (error) {
+                                if (error.paypalTerminalFailure) {
+                                    toastr.warning(error.message, 'Giao dịch đã hủy', { timeOut: 0, extendedTimeOut: 0 });
+                                    return;
+                                }
                                 toastr.error(
                                     error.message ||
                                         "Không thể xác nhận giao dịch. Vui lòng liên hệ cửa hàng, không thanh toán lại.",

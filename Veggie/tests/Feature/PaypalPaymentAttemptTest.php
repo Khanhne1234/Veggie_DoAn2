@@ -43,13 +43,85 @@ class PaypalPaymentAttemptTest extends TestCase
         });
         $attemptId = $this->postJson('/checkout/paypal/prepare', ['address_id' => $address->id])->assertOk()->json('attempt_id');
         $this->assertDatabaseHas('paypal_payment_attempts', ['id' => $attemptId, 'status' => 'created', 'paypal_order_id' => 'ORDER-123']);
-        $this->postJson('/checkout/paypal', ['attempt_id' => $attemptId])->assertOk()->assertJsonPath('success', true);
-        $this->postJson('/checkout/paypal', ['attempt_id' => $attemptId])->assertOk()->assertJsonPath('success', true);
+        $first = $this->postJson('/checkout/paypal', ['attempt_id' => $attemptId])->assertOk()->assertJsonPath('success', true);
+        $orderId = PaypalPaymentAttempt::findOrFail($attemptId)->order_id;
+        $first->assertJsonPath('redirect_url', route('orders.show', ['id' => $orderId]));
+        $this->assertSame('success', session('toastr.type'));
+        $this->assertSame($orderId, session('checkout_success_order_id'));
+        $this->get(route('orders.show', $orderId))->assertOk()
+            ->assertSee('Thanh toán PayPal đã được xác nhận.');
+        $this->postJson('/checkout/paypal', ['attempt_id' => $attemptId])
+            ->assertOk()->assertJsonPath('success', true)
+            ->assertJsonPath('redirect_url', route('orders.show', ['id' => $orderId]));
+        $this->assertSame($orderId, session('checkout_success_order_id'));
         $this->assertDatabaseCount('orders', 1);
         $this->assertDatabaseHas('payments', ['transaction_id' => 'CAPTURE-123', 'status' => 'completed']);
         $this->assertSame(4, $product->fresh()->stock);
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/capture')
             && $request->hasHeader('PayPal-Request-Id', PaypalPaymentAttempt::findOrFail($attemptId)->capture_request_id));
+    }
+
+    public function test_reserved_order_uses_original_snapshot_when_cart_and_price_change_during_capture(): void
+    {
+        [$user, $address, $product] = $this->setupCheckout();
+        Http::fake(function ($request) use ($user, $product) {
+            if (str_ends_with($request->url(), '/v1/oauth2/token')) return Http::response(['access_token' => 'test']);
+            if (str_ends_with($request->url(), '/v2/checkout/orders')) return Http::response(['id' => 'ORDER-123'], 201);
+            if (str_ends_with($request->url(), '/capture')) {
+                $product->update(['price' => 50000]);
+                \App\Models\CartItem::where('user_id', $user->id)->update(['quantity' => 2]);
+                return Http::response($this->completedDetails(), 201);
+            }
+            return Http::response(['status' => 'APPROVED']);
+        });
+        $id = $this->postJson('/checkout/paypal/prepare', ['address_id' => $address->id])->assertOk()->json('attempt_id');
+        $this->postJson('/checkout/paypal', ['attempt_id' => $id])->assertOk()->assertJsonPath('success', true);
+        $attempt = PaypalPaymentAttempt::findOrFail($id);
+        $this->assertSame('completed', $attempt->status);
+        $this->assertDatabaseHas('order_items', ['order_id' => $attempt->order_id, 'product_id' => $product->id, 'quantity' => 1, 'price' => 31000]);
+        $this->assertDatabaseHas('orders', ['id' => $attempt->order_id, 'total_price' => 46000]);
+        $this->assertDatabaseHas('cart_items', ['user_id' => $user->id, 'product_id' => $product->id, 'quantity' => 1]);
+        $this->assertDatabaseHas('notifications', ['user_id' => $user->id, 'type' => 'order']);
+        $this->assertSame(4, $product->fresh()->stock);
+    }
+
+    public function test_voided_attempt_releases_reservation_once_and_unblocks_checkout(): void
+    {
+        [$user, $address, $product] = $this->setupCheckout();
+        $voided = false;
+        Http::fake(function ($request) use (&$voided) {
+            if (str_ends_with($request->url(), '/v1/oauth2/token')) return Http::response(['access_token' => 'test']);
+            if (str_ends_with($request->url(), '/v2/checkout/orders')) return Http::response(['id' => 'ORDER-123'], 201);
+            if (str_ends_with($request->url(), '/capture')) throw new \Illuminate\Http\Client\ConnectionException('timeout');
+            return Http::response($voided ? ['status' => 'VOIDED', 'purchase_units' => [['payments' => []]]] : ['status' => 'APPROVED']);
+        });
+        $id = $this->postJson('/checkout/paypal/prepare', ['address_id' => $address->id])->assertOk()->json('attempt_id');
+        $this->postJson('/checkout/paypal', ['attempt_id' => $id])->assertStatus(202);
+        $this->assertSame(4, $product->fresh()->stock);
+        $voided = true;
+        $this->artisan('paypal:reconcile', ['attempt' => $id])->assertSuccessful();
+        $this->assertDatabaseHas('paypal_payment_attempts', ['id' => $id, 'status' => 'failed']);
+        $this->assertSame(5, $product->fresh()->stock);
+        $this->artisan('paypal:reconcile', ['attempt' => $id])->assertSuccessful();
+        $this->assertSame(5, $product->fresh()->stock);
+        $this->postJson('/checkout/quote', ['address_id' => $address->id])->assertOk();
+        $this->post('/checkout', ['address_id' => $address->id, 'payment_method' => 'cash'])->assertRedirect();
+        $this->assertDatabaseHas('payments', ['payment_method' => 'cash', 'status' => 'pending']);
+    }
+
+    public function test_incomplete_voided_response_does_not_release_reserved_stock(): void
+    {
+        [$user, $address, $product] = $this->setupCheckout();
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/v1/oauth2/token')) return Http::response(['access_token' => 'test']);
+            if (str_ends_with($request->url(), '/v2/checkout/orders')) return Http::response(['id' => 'ORDER-123'], 201);
+            return Http::response(['status' => 'VOIDED']);
+        });
+        $id = $this->postJson('/checkout/paypal/prepare', ['address_id' => $address->id])->assertOk()->json('attempt_id');
+        $this->postJson('/checkout/paypal', ['attempt_id' => $id])->assertStatus(202)->assertJsonPath('success', false);
+        $this->assertDatabaseHas('paypal_payment_attempts', ['id' => $id, 'status' => 'unknown']);
+        $this->assertSame(4, $product->fresh()->stock);
+        $this->assertDatabaseCount('orders', 0);
     }
 
     public function test_captured_payment_is_durable_when_order_creation_fails_and_can_be_reconciled_without_session(): void
@@ -100,7 +172,8 @@ class PaypalPaymentAttemptTest extends TestCase
             return Http::response($captureSent ? $this->completedDetails() : ['status' => 'APPROVED'], 200);
         });
         $attemptId = $this->postJson('/checkout/paypal/prepare', ['address_id' => $address->id])->assertOk()->json('attempt_id');
-        $this->postJson('/checkout/paypal', ['attempt_id' => $attemptId])->assertStatus(202)->assertJsonPath('success', false);
+        $this->postJson('/checkout/paypal', ['attempt_id' => $attemptId])->assertStatus(202)
+            ->assertJsonPath('success', false)->assertJsonMissingPath('redirect_url');
         $this->assertDatabaseHas('paypal_payment_attempts', ['id' => $attemptId, 'status' => 'unknown']);
         $this->postJson('/checkout/paypal/prepare', ['address_id' => $address->id])->assertStatus(409);
         auth()->forgetGuards();

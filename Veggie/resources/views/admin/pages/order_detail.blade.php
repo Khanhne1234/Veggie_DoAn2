@@ -8,7 +8,8 @@
         $subtotal = $order->orderItems->sum(fn ($item) => $item->price * $item->quantity);
         $refund = $order->payment?->refund;
     @endphp
-    <div class="right_col" role="main">
+    <div class="right_col" role="main" data-live-order-id="{{ $order->id }}" data-live-orders-url="{{ route('admin.orders.live-status') }}">
+        <p>Trạng thái đơn: <strong data-live-order-status>{{ ['pending' => 'Chờ xử lý', 'processing' => 'Đang xử lý', 'completed' => 'Hoàn thành', 'cancelled' => 'Đã hủy', 'canceled' => 'Đã hủy'][$order->status] ?? 'Không xác định' }}</strong></p>
         <div class="">
             <div class="page-title">
                 <div class="title_left">
@@ -134,32 +135,34 @@
                                                 alt="Thanh toán tiền mặt (COD)"
                                                 style="max-height: 80px; max-width: 200px; object-fit: contain;">
                                         @endif
-                                        @if ($refund)
-                                            <div class="well well-sm no-shadow" style="margin-top: 16px;">
+                                        @if ($order->payment && in_array($order->payment->payment_method, ['cash', 'cod'], true))
+                                            <p>Trạng thái thu tiền: <span data-live-cash-status>{{ $order->payment->status === 'completed' ? 'Đã xác nhận thu' : 'Chưa xác nhận thu' }}</span></p>
+                                                <form action="{{ route('admin.orders.cash.confirm', $order->id) }}" method="POST" class="no-print" data-live-cash-form @unless($order->status === 'completed' && $order->payment->status === 'pending') hidden @endunless onsubmit="return confirm('Xác nhận cửa hàng đã thực sự thu tiền COD cho đơn này?');">
+                                                    @csrf
+                                                    <button type="submit" class="btn btn-primary">Xác nhận đã thu tiền COD</button>
+                                                </form>
+                                        @endif
+                                            <div class="well well-sm no-shadow" data-live-refund @unless($refund) hidden @endunless style="margin-top: 16px;">
                                                 <strong>Hoàn tiền PayPal</strong>
-                                                <p style="margin: 8px 0;">
-                                                    @if ($refund->status === 'completed')
+                                                <p data-live-refund-status style="margin: 8px 0;">
+                                                    @if ($refund?->status === 'completed')
                                                         Đã hoàn tiền
-                                                    @elseif ($refund->status === 'failed')
+                                                    @elseif ($refund?->status === 'failed')
                                                         Hoàn tiền thất bại, cần kiểm tra
-                                                    @elseif ($refund->status === 'unknown')
+                                                    @elseif ($refund?->status === 'unknown')
                                                         Chưa xác định kết quả, cần đối soát với PayPal
                                                     @else
                                                         Đang xử lý hoàn tiền
                                                     @endif
                                                 </p>
-                                                @if ($refund->paypal_refund_id)
-                                                    <p class="text-muted" style="overflow-wrap: anywhere;">Mã hoàn tiền: {{ $refund->paypal_refund_id }}</p>
-                                                @endif
-                                                @if ($refund->status !== 'completed')
-                                                    <p class="text-muted">Kiểm tra kết quả trước khi xử lý lại để tránh hoàn tiền trùng.</p>
+                                                    <p class="text-muted" data-live-refund-id @unless($refund?->paypal_refund_id) hidden @endunless style="overflow-wrap: anywhere;">Mã hoàn tiền: {{ $refund?->paypal_refund_id }}</p>
+                                                    <div data-live-refund-retry @if (!$refund || $refund->status === 'completed') hidden @endif><p class="text-muted">Kiểm tra kết quả trước khi xử lý lại để tránh hoàn tiền trùng.</p>
                                                     <form action="{{ route('admin.orders.refund.retry', $order->id) }}" method="POST" class="no-print">
                                                         @csrf
                                                         <button type="submit" class="btn btn-default">Kiểm tra lại hoàn tiền</button>
                                                     </form>
-                                                @endif
+                                                    </div>
                                             </div>
-                                        @endif
                                     </div>
                                     <!-- /.col -->
                                     <div class="col-md-6">
@@ -196,20 +199,14 @@
                                 <!-- this row will not appear when printing -->
                                 <div class="row no-print">
                                     <div class=" ">
-                                        @if (!in_array($order->status, ['canceled', 'cancelled'], true))
-
-                                            <button class="btn btn-default" onclick="window.print();"><i
+                                            <button class="btn btn-default" data-live-active-order @if (in_array($order->status, ['canceled', 'cancelled'], true)) hidden @endif onclick="window.print();"><i
                                                     class="fa fa-print"></i>In hóa đơn</button>
-                                            <button class="btn btn-success pull-right send-invoice-mail"
+                                            <button class="btn btn-success pull-right send-invoice-mail" data-live-active-order @if (in_array($order->status, ['canceled', 'cancelled'], true)) hidden @endif
                                                 data-id="{{ $order->id }}"><i class="fa fa-send"></i>Gửi
                                                 hóa đơn</button>
-                                            @if (in_array($order->status, ['pending', 'processing'], true))
-                                                <button class="btn btn-danger pull-right cancel-order" data-id="{{ $order->id }}" data-paypal="{{ $order->payment?->payment_method === 'paypal' ? '1' : '0' }}"><i
+                                                <button class="btn btn-danger pull-right cancel-order" @unless(in_array($order->status, ['pending', 'processing'], true)) hidden @endunless data-id="{{ $order->id }}" data-processing="{{ $order->status === 'processing' ? '1' : '0' }}" data-paypal="{{ $order->payment?->payment_method === 'paypal' ? '1' : '0' }}"><i
                                                         class="fa fa-remove"></i>Hủy đơn hàng</button>
-                                            @endif
-                                        @else
-                                            <span class="pull-right text-muted">Đơn hàng đã hủy</span>
-                                        @endif
+                                            <span class="pull-right text-muted" data-live-cancelled @unless(in_array($order->status, ['canceled', 'cancelled'], true)) hidden @endunless>Đơn hàng đã hủy</span>
                                     </div>
                                 </div>
                             </section>

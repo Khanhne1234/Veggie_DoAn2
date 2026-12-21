@@ -86,4 +86,41 @@ class CartInventoryTest extends TestCase
             ->assertSee('disabled', false)
             ->assertSee('data-cart-checkout-blocked="1"', false);
     }
+
+    public function test_product_marked_out_of_stock_cannot_be_added_even_if_quantity_is_positive(): void
+    {
+        $product = $this->product(5);
+        $product->update(['status' => 'out_of_stock']);
+
+        $this->postJson('/cart/add', ['product_id' => $product->id, 'quantity' => 1])
+            ->assertUnprocessable()->assertJsonPath('code', 'out_of_stock');
+    }
+
+    public function test_live_cart_returns_current_price_stock_and_blocks_checkout_without_caching(): void
+    {
+        $product = $this->product(5);
+        $this->postJson('/cart/add', ['product_id' => $product->id, 'quantity' => 2])->assertOk();
+        $product->update(['price' => 45000, 'status' => 'out_of_stock']);
+
+        $response = $this->getJson(route('cart.mini'))
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('cart_count', 2)->assertJsonPath('can_checkout', false)
+            ->assertJsonPath('items.0.product_id', $product->id)
+            ->assertJsonPath('items.0.name', 'Cà chua')
+            ->assertJsonPath('items.0.quantity', 2)
+            ->assertJsonPath('items.0.price', 45000)
+            ->assertJsonPath('items.0.subtotal', 90000)
+            ->assertJsonPath('items.0.stock', 5)
+            ->assertJsonPath('items.0.available', false);
+        $this->assertStringContainsString('45.000 VNĐ', $response->json('cart_html'));
+        $this->assertStringContainsString('Hết hàng', $response->json('cart_html'));
+        $this->assertStringContainsString('Hết hàng', $response->json('mini_cart_html'));
+
+        $this->postJson('/cart/remove-cart', ['product_id' => $product->id])->assertOk();
+        $this->getJson(route('cart.mini'))->assertJsonPath('cart_count', 0)
+            ->assertJsonPath('can_checkout', false)->assertExactJsonStructure([
+                'status', 'html', 'cart_count', 'items', 'total', 'grandTotal',
+                'can_checkout', 'has_stock_issues', 'cart_html', 'mini_cart_html',
+            ])->assertJsonPath('items', []);
+    }
 }

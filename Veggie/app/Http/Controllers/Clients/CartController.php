@@ -45,13 +45,14 @@ class CartController extends Controller
 
     private function cartRow(?Product $product, int $quantity, ?int $invalidQuantity = null): array
     {
+        $issue = CartInventory::issue($product, $invalidQuantity ?? $quantity);
         return [
             'product' => $product,
             'quantity' => $quantity,
             'subtotal' => $product ? $product->price * $quantity : 0,
             'stock' => max(0, (int) ($product?->stock ?? 0)),
-            'is_out_of_stock' => !$product || $product->stock <= 0,
-            'stock_issue' => CartInventory::issue($product, $invalidQuantity ?? $quantity),
+            'is_out_of_stock' => !$product || ($issue['code'] ?? null) === 'out_of_stock',
+            'stock_issue' => $issue,
         ];
     }
 
@@ -72,6 +73,15 @@ class CartController extends Controller
 
         return [
             'cart_count' => (int) collect($data['cartItems'])->sum('quantity'),
+            'items' => collect($data['cartItems'])->map(fn ($item) => [
+                'product_id' => $item['product']->id,
+                'name' => $item['product']->name,
+                'quantity' => (int) $item['quantity'],
+                'price' => (float) $item['product']->price,
+                'subtotal' => (float) $item['subtotal'],
+                'stock' => (int) $item['stock'],
+                'available' => $item['stock_issue'] === null,
+            ])->values()->all(),
             'total' => number_format($total, 0, ',', '.'),
             'grandTotal' => number_format($total + (count($data['cartItems']) ? 15000 : 0), 0, ',', '.'),
             'can_checkout' => $data['canCheckout'],
@@ -90,7 +100,8 @@ class CartController extends Controller
     {
         $state = $this->cartResponse();
 
-        return response()->json(['status' => true, 'html' => $state['mini_cart_html']] + $state);
+        return response()->json(['status' => true, 'html' => $state['mini_cart_html']] + $state)
+            ->header('Cache-Control', 'private, no-store');
     }
     // Xóa sản phẩm khỏi giỏ hàng
     public function removeFromCart(Request $request)

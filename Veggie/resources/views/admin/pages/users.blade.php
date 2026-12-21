@@ -69,7 +69,7 @@
             </div>
 
             {{-- Kết quả --}}
-            <div class="x_panel">
+            <div class="x_panel" data-admin-live-region="users">
                 <div class="x_content">
                     <div class="clearfix"></div>
 

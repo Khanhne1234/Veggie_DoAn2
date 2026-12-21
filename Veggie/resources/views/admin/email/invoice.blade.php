@@ -5,9 +5,17 @@
     <title>Hóa đơn mua hàng</title>
 </head>
 <body style="font-family: Arial, sans-serif; font-size: 16px; color: #333; line-height: 1.6; margin: 0; padding: 20px; background-color: #f9f9f9;">
+    @php
+        $shipping = json_decode($order->shipping_address_snapshot ?? '', true) ?: [];
+        $recipientName = $shipping['full_name'] ?? $order->shippingAddress?->full_name ?? 'Quý khách';
+        $recipientAddress = $shipping['address'] ?? $order->shippingAddress?->address ?? '';
+        $recipientCity = $shipping['city'] ?? $order->shippingAddress?->city ?? '';
+        $recipientPhone = $shipping['phone'] ?? $order->shippingAddress?->phone ?? '';
+        $subtotal = $order->orderItems->sum(fn ($item) => $item->price * $item->quantity);
+    @endphp
     <div style="max-width: 700px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 8px;">
 
-        <p>Chào <strong>{{ $order->shippingAddress->full_name }}</strong>,</p>
+        <p>Chào <strong>{{ $recipientName }}</strong>,</p>
         <p>Cảm ơn bạn đã đặt hàng tại <strong>Veggie Shop</strong>. Dưới đây là chi tiết hóa đơn của bạn.</p>
 
         <h2 style="text-align: center; background: #28a745; color: #fff; padding: 10px; border-radius: 5px;">Hóa đơn mua hàng</h2>
@@ -16,17 +24,14 @@
         <table style="width: 100%; margin-bottom: 20px;">
             <tr>
                 <td>
-                    <strong>Từ:</strong>
-                    <p>{{ $order->shippingAddress->full_name }}<br>
-                    {{ $order->shippingAddress->address }}<br>
-                    Số điện thoại: {{ $order->shippingAddress->phone }}</p>
+                    <strong>Người nhận:</strong>
+                    <p>{{ $recipientName }}<br>
+                    {{ $recipientAddress }}{{ $recipientCity ? ', '.$recipientCity : '' }}<br>
+                    Số điện thoại: {{ $recipientPhone }}</p>
                 </td>
                 <td>
-                    <strong>Đến:</strong>
-                    <p>Veggie Shop<br>
-                    Cà mau<br>
-                    Số điện thoại: 0312345678<br>
-                    Email: mathghack@gmail.com</p>
+                    <strong>Cửa hàng:</strong>
+                    <p>Veggie Shop</p>
                 </td>
                 <td>
                     <strong>Thông tin khách hàng:</strong>
@@ -71,11 +76,15 @@
         <table style="width: 100%; border-collapse: collapse;">
             <tr>
                 <td style="padding: 10px;"><strong>Tiền hàng:</strong></td>
-                <td style="padding: 10px; text-align: right;">{{ number_format(num: $order->total_price - 25000, decimals: 0, decimal_separator: ',', thousands_separator: '.') }} VND</td>
+                <td style="padding: 10px; text-align: right;">{{ number_format($subtotal, 0, ',', '.') }} VND</td>
             </tr>
             <tr>
-                <td style="padding: 10px;"><strong>Shipping:</strong></td>
-                <td style="padding: 10px; text-align: right;">{{ number_format(num: 25000, decimals: 0, decimal_separator: ',', thousands_separator: '.') }} VND</td>
+                <td style="padding: 10px;"><strong>Phí vận chuyển:</strong></td>
+                <td style="padding: 10px; text-align: right;">{{ $order->shipping_fee !== null ? number_format($order->shipping_fee, 0, ',', '.').' VND' : 'Không có dữ liệu' }}</td>
+            </tr>
+            <tr>
+                <td style="padding: 10px;"><strong>Giảm giá:</strong></td>
+                <td style="padding: 10px; text-align: right;">{{ number_format($order->discount_amount ?? 0, 0, ',', '.') }} VND</td>
             </tr>
             <tr style="background: #28a745; color: #fff;">
                 <td style="padding: 10px;"><strong>Tổng tiền:</strong></td>

@@ -9,6 +9,8 @@ use App\Models\ProductImage;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Database\QueryException;
 use Intervention\Image\Facades\Image;
 
 class ProductController extends Controller
@@ -132,21 +134,38 @@ class ProductController extends Controller
         $request->validate([
             'product_id' => 'required|exists:products,id',
         ]);
-        $product = Product::findOrFail($request->product_id);
-
-        // Lấy tất cả ảnh liên quan trước khi xóa
-        $images = ProductImage::where('product_id', $product->id)->get();
-
-        // Xóa file ảnh khỏi storage
-        foreach ($images as $image) {
-            Storage::disk('public')->delete($image->image);
+        try {
+            $product = DB::transaction(function () use ($request) {
+                $product = Product::lockForUpdate()->findOrFail($request->product_id);
+                if (DB::table('order_items')->where('product_id', $product->id)->exists()) {
+                    return ['error' => 'Không thể xóa sản phẩm đã thuộc đơn hàng để bảo toàn lịch sử.'];
+                }
+                // A payment may already have captured funds while its reserved order
+                // is being reconciled. Keep products until those reservations finish.
+                $reservations = DB::table('paypal_payment_attempts')->whereIn('status', ['capturing', 'unknown', 'needs_review'])
+                    ->pluck('reservation_snapshot');
+                foreach ($reservations as $json) {
+                    $snapshot = is_string($json) ? json_decode($json, true) : null;
+                    if (!is_array($snapshot) || !isset($snapshot['items']) || !is_array($snapshot['items'])
+                        || collect($snapshot['items'])->contains(fn ($item) => (int) ($item['product_id'] ?? 0) === (int) $product->id)) {
+                        return ['error' => 'Chưa thể xóa sản phẩm đang được giữ cho giao dịch PayPal cần đối soát.'];
+                    }
+                }
+                $images = $product->images->pluck('image')->all();
+                $product->delete();
+                return ['images' => $images];
+            });
+        } catch (QueryException $e) {
+            return response()->json(['success' => false, 'message' => 'Không thể xóa sản phẩm đã thuộc đơn hàng.'], 409);
+        }
+        if (isset($product['error'])) {
+            return response()->json(['success' => false, 'message' => $product['error']], 409);
         }
 
-        // Xóa record ảnh trong DB
-        ProductImage::where('product_id', $product->id)->delete();
-
-        // Xóa sản phẩm
-        $product->delete();
+        // Lấy tất cả ảnh liên quan trước khi xóa
+        foreach ($product['images'] as $image) {
+            Storage::disk('public')->delete($image);
+        }
 
         return response()->json([
             'success' => true,

@@ -29,14 +29,15 @@
                         </div>
                         <div class="x_content">
                             <div class="row">
-                                <div class="col-sm-3 mail_list_column" style="overflow-y: scroll; max-height: 500px">
+                                <div class="col-sm-3 mail_list_column" style="overflow-y: scroll; max-height: 500px" data-live-contacts="{{ route('admin.contacts.live') }}">
                                     <label for="" class="badge bg-green"
                                         style="width: 100%; line-height: 25px; font-size: 16px; text-align: center;">Liên hệ
                                         khách hàng</label>
+                                    <p>Chấm xanh: đã gửi tới máy chủ thư, chưa xác nhận khách đã nhận.</p>
                                     @foreach ($contacts as $contact)
                                         <a href="javascript:void(0)" class="contact-item"
                                             data-name="{{ $contact->full_name }}"
-                                            data-email="{{ $contact->email }}"data-message="{{ $contact->message }}"
+                                            data-email="{{ $contact->email }}" data-message="{{ $contact->message }}"
                                             data-id="{{ $contact->id }}" data-is_replied="{{ $contact->is_replied }}">
                                             <div class="mail_list">
                                                 <div class="left">
@@ -102,3 +103,7 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    <script src="{{ asset('assets/admin/js/contact-live.js') }}?v={{ filemtime(public_path('assets/admin/js/contact-live.js')) }}"></script>
+@endpush

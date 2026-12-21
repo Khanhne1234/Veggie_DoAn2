@@ -18,6 +18,37 @@ class OrderController extends Controller
         return view('clients.pages.order_detail', compact('order'));
     }
 
+    public function status($id)
+    {
+        $order = Order::with('payment.refund')
+            ->where('user_id', Auth::id())
+            ->findOrFail($id);
+
+        return response()->json([
+            'status' => $order->status,
+            'payment_method' => $order->payment?->payment_method,
+            'payment_status' => $order->payment?->status,
+            'refund_status' => $order->payment?->refund?->status,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function accountStatuses()
+    {
+        $orders = Order::where('user_id', Auth::id())
+            ->orderByDesc('id')
+            ->get(['id', 'status', 'created_at', 'total_price'])
+            ->map(fn ($order) => [
+                'id' => $order->id,
+                'status' => $order->status,
+                'date' => $order->created_at?->format('d/m/Y') ?? '',
+                'total' => number_format($order->total_price, 0, ',', '.').' VNĐ',
+                'detail_url' => route('orders.show', $order->id),
+            ]);
+
+        return response()->json(['orders' => $orders])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
     public function cancelOrder($id)
     {
         $refund = app(OrderCancellation::class)->cancel((int) $id, Auth::id());

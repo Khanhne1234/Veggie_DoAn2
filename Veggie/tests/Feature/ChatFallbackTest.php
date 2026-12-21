@@ -103,6 +103,82 @@ class ChatFallbackTest extends TestCase
         ];
     }
 
+    #[DataProvider('thankYouMessages')]
+    public function test_standalone_thanks_get_a_polite_local_reply(string $message): void
+    {
+        Http::fake();
+        $response = $this->postJson(route('chat.send'), ['message' => $message]);
+
+        $response->assertOk()
+            ->assertJsonPath('reply_source', 'local')
+            ->assertJsonPath('degraded', false);
+        $this->assertStringContainsString('Không có gì', $response->json('bot_message.message'));
+        Http::assertNothingSent();
+    }
+
+    public static function thankYouMessages(): array
+    {
+        return [
+            'accented' => ['cảm ơn nhé'],
+            'bare thanks' => ['cảm ơn'],
+            'unaccented' => ['cam on shop nhieu'],
+            'polite' => ['Dạ, cảm ơn bạn rất nhiều!'],
+            'english' => ['Thank you!'],
+        ];
+    }
+
+    public function test_thanks_with_a_product_question_still_answers_the_question(): void
+    {
+        $reply = $this->sendChatMessage('Cảm ơn, cho tôi thông tin cá hồi');
+
+        $this->assertStringContainsString($this->salmon->name, $reply);
+    }
+
+    public function test_unknown_question_does_not_claim_maintenance_or_a_fictitious_hotline(): void
+    {
+        $reply = $this->sendChatMessage('Bạn có thể tư vấn thực đơn tuần này không?');
+
+        $this->assertStringContainsString('chưa hiểu rõ', $reply);
+        $this->assertStringNotContainsString('bảo trì', $reply);
+        $this->assertStringNotContainsString('1900-VEGGIE', $reply);
+    }
+
+    public function test_greeting_with_product_question_still_answers_the_question(): void
+    {
+        $reply = $this->sendChatMessage('Chào, giá cá hồi bao nhiêu?');
+
+        $this->assertStringContainsString($this->salmon->name, $reply);
+    }
+
+    public function test_standalone_greeting_gets_a_greeting(): void
+    {
+        $this->assertStringContainsString('Xin chào', $this->sendChatMessage('Xin chào!'));
+    }
+
+    public function test_delivery_information_does_not_promise_unconfigured_policy(): void
+    {
+        $reply = $this->sendChatMessage('Phí giao hàng đơn hàng là bao nhiêu?');
+
+        $this->assertStringContainsString('địa chỉ', $reply);
+        $this->assertStringNotContainsString('300.000', $reply);
+        $this->assertStringNotContainsString('2 giờ', $reply);
+    }
+
+    public function test_order_status_question_does_not_pretend_to_track_it(): void
+    {
+        $reply = $this->sendChatMessage('Đơn hàng của tôi giao hàng đến đâu rồi?');
+
+        $this->assertStringContainsString('chưa thể tra cứu', $reply);
+    }
+
+    public function test_order_instructions_choose_payment_before_placing_order(): void
+    {
+        $reply = $this->sendChatMessage('Cách đặt hàng như thế nào?');
+
+        $this->assertStringContainsString('chọn phương thức thanh toán', $reply);
+        $this->assertLessThan(strpos($reply, 'bấm nút đặt hàng'), strpos($reply, 'chọn phương thức thanh toán'));
+    }
+
     public function test_tomato_query_returns_tomato_without_fish_results(): void
     {
         $reply = $this->sendChatMessage('Tôi muốn mua cà chua hữu cơ');

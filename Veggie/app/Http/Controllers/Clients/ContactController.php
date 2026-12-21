@@ -23,11 +23,13 @@ class ContactController extends Controller
                 'name' => 'required|string|max:255',
                 'email' => 'required|string|max:255|email',
                 'phone' => 'required|string|max:20',
+                'message' => 'required|string|max:5000',
             ],
             [
                 'name.required' => 'Name là bắt buộc',
                 'email.required' => 'Email là bắt buộc',
                 'phone.required' => 'Số điện thoại là bắt buộc',
+                'message.required' => 'Vui lòng nhập nội dung liên hệ.',
             ]
         );
         try {

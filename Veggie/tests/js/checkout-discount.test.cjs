@@ -33,6 +33,7 @@ function setup() {
         'shipping-fee', 'discount-amount', 'apply-discount',
     ].map(id => [id, new Element()]));
     const total = new Element();
+    const checkoutItems = { querySelectorAll: () => [] };
     const paymentForm = new Element();
     const paymentAddress = new Element();
     const pending = [];
@@ -44,12 +45,13 @@ function setup() {
         querySelector(selector) {
             if (selector.startsWith('meta[')) return { content: 'test-token' };
             if (selector === '.totalPrice_Checkout') return total;
+            if (selector === '.checkout-summary__items') return checkoutItems;
             if (selector === '.ltn__checkout-payment-method form') return paymentForm;
             if (selector.startsWith('.ltn__checkout-payment-method input')) return paymentAddress;
             throw new Error(`Unexpected selector: ${selector}`);
         },
     };
-    const window = { jQuery: () => ({ data() {} }) };
+    const window = { jQuery: () => ({ data() {} }), addEventListener() {} };
     const fetch = (url, options) => new Promise(resolve => {
         pending.push({ payload: JSON.parse(options.body), resolve });
     });

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\DiscountCode;
+use App\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsInventoryFixtures;
 use Tests\TestCase;
@@ -27,10 +28,18 @@ class CheckoutQuoteTest extends TestCase
         ]);
         $this->assertSame(0, $discount->fresh()->used_count);
 
-        $this->post('/checkout', [
+        $response = $this->post('/checkout', [
             'address_id' => $address->id, 'discount_code' => 'SAVE10',
             'payment_method' => 'cash', 'total' => 1,
-        ])->assertRedirect(route('account'));
+        ]);
+        $order = Order::where('user_id', $customer->id)->sole();
+        $response->assertRedirect(route('orders.show', $order->id))
+            ->assertSessionHas('checkout_success_order_id', $order->id)
+            ->assertSessionHas('toastr.message', 'Đặt hàng thành công! Bạn sẽ thanh toán khi nhận hàng.');
+        $this->assertDatabaseHas('payments', ['order_id' => $order->id, 'payment_method' => 'cash', 'status' => 'pending']);
+        $this->get(route('orders.show', $order->id))->assertOk()
+            ->assertSee('Chi tiết đơn hàng #'.$order->id)
+            ->assertSee('Bạn sẽ thanh toán khi nhận hàng.');
         $this->assertDatabaseHas('orders', [
             'user_id' => $customer->id, 'shipping_fee' => 15000,
             'discount_amount' => 10000, 'total_price' => 45000, 'discount_code' => 'SAVE10',
@@ -116,10 +125,11 @@ class CheckoutQuoteTest extends TestCase
         $this->assertInventoryCartQuantity($product, 1, $customer);
 
         $this->postJson('/checkout/quote', ['address_id' => $address->id])->assertOk();
-        $this->post('/checkout', [
+        $response = $this->post('/checkout', [
             'address_id' => $address->id,
             'payment_method' => 'cash',
-        ])->assertRedirect(route('account'));
+        ]);
+        $response->assertRedirect(route('orders.show', Order::where('user_id', $customer->id)->sole()->id));
         $this->assertDatabaseHas('orders', ['user_id' => $customer->id, 'total_price' => 40000]);
     }
 
@@ -140,9 +150,10 @@ class CheckoutQuoteTest extends TestCase
             'address_id' => $address->id, 'discount_code' => '',
         ])->assertOk()->assertJsonPath('discount_amount', 0)->assertJsonPath('total', 55000);
 
-        $this->post('/checkout', [
+        $response = $this->post('/checkout', [
             'address_id' => $address->id, 'payment_method' => 'cash', 'discount_code' => '',
-        ])->assertRedirect(route('account'));
+        ]);
+        $response->assertRedirect(route('orders.show', Order::where('user_id', $customer->id)->sole()->id));
         $this->assertDatabaseHas('orders', [
             'user_id' => $customer->id, 'discount_code' => null,
             'discount_amount' => 0, 'total_price' => 55000,

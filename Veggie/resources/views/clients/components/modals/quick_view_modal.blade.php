@@ -9,7 +9,7 @@
                     </button>
                 </div>
                 <div class="modal-body">
-                    <div class="ltn__quick-view-modal-inner">
+                    <div class="ltn__quick-view-modal-inner" data-live-product="{{ $product->id }}">
                         <div class="modal-product-item">
                             <div class="row">
                                 <div class="col-lg-6 col-12">
@@ -25,10 +25,11 @@
                                             'product' => $product,
                                         ])
                                         </div>
-                                        <h3>{{ $product->name }}</h3>
+                                        <h3 data-live-name>{{ $product->name }}</h3>
                                         <div class="product-price">
-                                            <span>{{ number_format($product->price, 0, ',', '.') }} VNĐ</span>
+                                            <span data-live-price>{{ number_format($product->price, 0, ',', '.') }} VNĐ</span>
                                         </div>
+                                        <p data-live-stock aria-live="polite">{{ $product->status === 'in_stock' && $product->stock > 0 ? 'Còn '.$product->stock : 'Hết hàng' }}</p>
                                         <div class="modal-product-meta ltn__product-details-menu-1">
                                             <ul>
                                                 <li>
@@ -53,7 +54,7 @@
                                                 </li>
                                                 <li>
                                                     <a href="javascript:void(0)" class="theme-btn-1 btn btn-effect-1 add-to-cart-btn"
-                                                    title="Thêm vào giỏ hàng" data-id="{{ $product->id }}">
+                                                    title="Thêm vào giỏ hàng" data-id="{{ $product->id }}" aria-disabled="{{ $product->stock <= 0 || $product->status !== 'in_stock' ? 'true' : 'false' }}">
                                                     <i class="fas fa-shopping-cart"></i>
                                                     <span>Thêm vào giỏ hàng</span>
                                                 </a>

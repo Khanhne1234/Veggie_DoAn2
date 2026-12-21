@@ -39,6 +39,8 @@ return [
         'client_id' => env('PAYPAL_CLIENT_ID'),
         'client_secret' => env('PAYPAL_CLIENT_SECRET'),
         'mode' => env('PAYPAL_MODE', 'sandbox'),
+        // Sandbox demonstration rate, not a live currency exchange rate.
+        'sandbox_vnd_per_usd' => env('PAYPAL_SANDBOX_VND_PER_USD', 23000),
         'base_url' => env('PAYPAL_MODE', 'sandbox') === 'live'
             ? 'https://api-m.paypal.com'
             : 'https://api-m.sandbox.paypal.com',

@@ -9,6 +9,7 @@
             <div class="row">
                 <div class="col-lg-8 order-lg-2 mb-120">
                     <div class="ltn__shop-options">
+                        <p data-live-price-notice role="status" hidden>Giá đã thay đổi. Hãy áp dụng lại bộ lọc hoặc sắp xếp để cập nhật kết quả.</p>
                         <ul>
                             <li>
                                 <div class="ltn__grid-list-tab-menu ">
@@ -77,7 +78,7 @@
                             <ul>
                                 @foreach($productsHightRate as $topProduct)
                                     <li>
-                                        <div class="top-rated-product-item clearfix">
+                                        <div class="top-rated-product-item clearfix" data-live-product="{{ $topProduct->id }}">
                                             <div class="top-rated-product-img">
                                                 <a href="{{ route('product.detail', $topProduct->slug) }}">
                                                     <img src="{{ $topProduct->image_url ?? asset('storage/uploads/products/default_product.webp') }}"
@@ -90,9 +91,9 @@
                                                         'product' => $topProduct,
                                                     ])
                                                 </div>
-                                                <h6><a href="{{ route('product.detail', $topProduct->slug) }}">{{ $topProduct->name }}</a></h6>
+                                                <h6><a href="{{ route('product.detail', $topProduct->slug) }}" data-live-name>{{ $topProduct->name }}</a></h6>
                                                 <div class="product-price">
-                                                    <span>{{ number_format($topProduct->price, 0, ',', '.') }}VND</span>
+                                                    <span data-live-price>{{ number_format($topProduct->price, 0, ',', '.') }} VNĐ</span>
                                                 </div>
                                             </div>
                                         </div>

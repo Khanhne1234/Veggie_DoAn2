@@ -37,6 +37,15 @@ class RedirectIfNotAuthenticated
                 'type' => 'error',
                 'message' => 'Vui lòng đăng nhập để truy cập trang này',
             ]);
+        } else {
+            $user = Auth::guard('web')->user()->fresh(['role']);
+            if (!$user || $user->status !== 'active' || $user->role?->name !== 'customer') {
+                Auth::guard('web')->logout();
+                return redirect()->route('login')->with('toastr', [
+                    'type' => 'error',
+                    'message' => 'Tài khoản không còn quyền truy cập.',
+                ]);
+            }
         }
         return $next($request);
     }

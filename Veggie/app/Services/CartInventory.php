@@ -15,7 +15,7 @@ class CartInventory
         if (!$product) {
             $code = 'product_unavailable';
             $message = 'Một sản phẩm trong giỏ không còn tồn tại. Vui lòng xóa sản phẩm để tiếp tục.';
-        } elseif ($stock === 0) {
+        } elseif ($stock === 0 || $product->status !== 'in_stock') {
             $code = 'out_of_stock';
             $message = "Sản phẩm ‘{$name}’ hiện đã hết hàng.";
         } elseif ($quantity < 1) {

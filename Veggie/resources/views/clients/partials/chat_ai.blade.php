@@ -18,8 +18,7 @@
         </div>
         <div id="chat-messages">
             <div class="chat-message bot">
-                Xin chào! Tôi là trợ lý ảo của Veggie. Tôi có thể giúp bạn tìm kiếm sản phẩm, kiểm tra đơn hàng hoặc
-                tư vấn dinh dưỡng.
+                Xin chào! Tôi là trợ lý ảo của Veggie. Bạn có thể hỏi về sản phẩm, giá, giao hàng hoặc cách đặt hàng nhé! 🌿
             </div>
         </div>
         <div id="chat-input">

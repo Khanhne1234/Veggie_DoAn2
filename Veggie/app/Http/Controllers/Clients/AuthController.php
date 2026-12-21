@@ -5,13 +5,12 @@ namespace App\Http\Controllers\Clients;
 use App\Http\Controllers\Controller;
 use App\Mail\ActivationMail;
 use App\Models\User;
+use App\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
-
-use function Flasher\Toastr\Prime\toastr;
 
 class AuthController extends Controller
 {
@@ -25,7 +24,7 @@ class AuthController extends Controller
         $request->validate(
             [
                 'name' => 'required|string|max:255',
-                'email' => 'required|string|max:255|email|unique:users',
+                'email' => 'required|string|max:255|email',
                 'password' => 'required|min:6',
             ],
             [
@@ -43,7 +42,7 @@ class AuthController extends Controller
             if ($existEmail->isPending()) {
                 return redirect()->route('login')->with('toastr', [
                     'type' => 'warning',
-                    'message' => 'Email này đã đăng ký nhưng chưa kích hoạt. Vui lòng kiểm tra email để kích hoạt tài khoản!',
+                    'message' => 'Email này đã đăng ký nhưng chưa kích hoạt. Bạn có thể yêu cầu gửi lại email tại trang đăng nhập.',
                 ]);
             }
 
@@ -60,11 +59,19 @@ class AuthController extends Controller
             'email' => $request->email,
             'password' => Hash::make($request->password),
             'status' => 'pending',
-            'role_id' => 3,
+            'role_id' => Role::where('name', 'customer')->firstOrFail()->id,
             'activation_token' => $token,
         ]);
 
-        Mail::to($user->email)->send(new ActivationMail($token, $user));
+        try {
+            Mail::to($user->email)->send(new ActivationMail($token, $user));
+        } catch (\Throwable $exception) {
+            report($exception);
+            return redirect()->route('login')->with('toastr', [
+                'type' => 'warning',
+                'message' => 'Tài khoản đã được tạo nhưng chưa gửi được email kích hoạt. Bạn có thể yêu cầu gửi lại tại trang đăng nhập.',
+            ]);
+        }
 
         return redirect()->route('login')->with('toastr', [
             'type' => 'success',
@@ -74,22 +81,42 @@ class AuthController extends Controller
 
     public function activate($token)
     {
-        $user = User::where('activation_token', $token)->first();
+        // The condition is checked in the update itself to avoid reactivating a
+        // user whose status was changed by an administrator concurrently.
+        $updated = User::where('activation_token', $token)
+            ->where('status', 'pending')
+            ->update(['status' => 'active', 'activation_token' => null]);
 
-        if (!$user) {
+        if (!$updated) {
             return redirect()->route('login')->with('toastr', [
                 'type' => 'error',
                 'message' => 'Token không hợp lệ!',
             ]);
         }
 
-        $user->status = 'active';
-        $user->activation_token = null;
-        $user->save();
-
         return redirect()->route('login')->with('toastr', [
             'type' => 'success',
             'message' => 'Tài khoản đã được kích hoạt thành công!',
+        ]);
+    }
+
+    public function resendActivation(Request $request)
+    {
+        $data = $request->validate(['email' => 'required|email|max:255']);
+        $user = User::where('email', $data['email'])->where('status', 'pending')->first();
+
+        if ($user && $user->activation_token) {
+            try {
+                Mail::to($user->email)->send(new ActivationMail($user->activation_token, $user));
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        // Do not disclose whether an email is registered or awaiting activation.
+        return redirect()->route('login')->with('toastr', [
+            'type' => 'info',
+            'message' => 'Nếu địa chỉ có tài khoản chưa kích hoạt, yêu cầu gửi lại đã được tiếp nhận. Vui lòng kiểm tra hộp thư hoặc liên hệ cửa hàng nếu không nhận được.',
         ]);
     }
 

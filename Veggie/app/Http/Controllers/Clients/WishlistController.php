@@ -18,6 +18,23 @@ class WishlistController extends Controller
         return view('clients.pages.wishlist', compact('wishlist'));
     }
 
+    public function live()
+    {
+        $items = Wishlist::with('product.firstImage')->where('user_id', Auth::id())->orderBy('id')->get()
+            ->filter(fn ($item) => $item->product !== null)
+            ->map(fn ($item) => [
+                'id' => $item->product->id,
+                'name' => $item->product->name,
+                'price' => (float) $item->product->price,
+                'stock' => max(0, (int) $item->product->stock),
+                'available' => $item->product->status === 'in_stock' && $item->product->stock > 0,
+                'url' => route('product.detail', $item->product->slug),
+                'image' => $item->product->image_url,
+            ])->values();
+
+        return response()->json(['items' => $items])->header('Cache-Control', 'private, no-store');
+    }
+
     public function addToWishlist(Request $request)
     {
         if (!Auth::check()) {

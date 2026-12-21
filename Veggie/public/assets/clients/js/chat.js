@@ -15,10 +15,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const historyUrl = chatWidget.dataset.historyUrl;
     const sendUrl = chatWidget.dataset.sendUrl;
-    const welcomeMessage = 'Xin chào! Tôi là trợ lý ảo của Veggie. Tôi có thể giúp bạn tìm kiếm sản phẩm, kiểm tra đơn hàng hoặc tư vấn dinh dưỡng. 🌿';
+    const welcomeMessage = 'Xin chào! Tôi là trợ lý ảo của Veggie. Bạn có thể hỏi về sản phẩm, giá, giao hàng hoặc cách đặt hàng nhé! 🌿';
     let historyPromise = null;
     let historyLoaded = false;
     let isSending = false;
+    let historySyncing = false;
+    const displayedMessageIds = new Set();
 
     chatToggle.addEventListener('click', function () {
         const shouldOpen = chatBox.classList.contains('hidden');
@@ -81,7 +83,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 if (data.status === 'success' && Array.isArray(data.messages) && data.messages.length > 0) {
                     data.messages.forEach(message => {
-                        appendMessage(message.sender, message.message);
+                        appendMessage(message.sender, message.message, message.id);
                     });
                 } else {
                     appendMessage('bot', welcomeMessage);
@@ -127,7 +129,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         try {
             await loadChatHistory();
-            appendMessage('user', text);
+            const pendingMessage = appendMessage('user', text);
             showTypingIndicator();
             timeoutId = window.setTimeout(() => abortController.abort(), 20000);
 
@@ -155,7 +157,12 @@ document.addEventListener('DOMContentLoaded', function () {
                 throw createHttpError(502, data);
             }
 
-            appendMessage('bot', reply);
+            if (data?.user_message?.id != null) {
+                const id = String(data.user_message.id);
+                displayedMessageIds.add(id);
+                pendingMessage.dataset.messageId = id;
+            }
+            appendMessage('bot', reply, data?.bot_message?.id);
         } catch (error) {
             console.error('Error sending chat message:', error);
             appendMessage('bot', getErrorMessage(error));
@@ -221,13 +228,43 @@ document.addEventListener('DOMContentLoaded', function () {
         sendBtn.textContent = sending ? 'Đang gửi...' : 'Gửi';
     }
 
-    function appendMessage(sender, text) {
+    function appendMessage(sender, text, id = null) {
         const messageDiv = document.createElement('div');
         messageDiv.className = 'chat-message ' + (sender === 'user' ? 'user' : 'bot');
         messageDiv.textContent = String(text ?? '');
+        if (id != null) {
+            messageDiv.dataset.messageId = String(id);
+            displayedMessageIds.add(String(id));
+        }
         chatMessages.appendChild(messageDiv);
         scrollToBottom();
+        return messageDiv;
     }
+
+    async function syncChatHistory() {
+        if (!historyLoaded || historySyncing || isSending || document.hidden || chatBox.classList.contains('hidden')) return;
+        historySyncing = true;
+        try {
+            const response = await fetch(historyUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin', cache: 'no-store' });
+            if (!response.ok || response.redirected) return;
+            const data = await response.json();
+            if (isSending || data.status !== 'success' || !Array.isArray(data.messages)) return;
+            const wasNearBottom = chatMessages.scrollHeight - chatMessages.scrollTop - chatMessages.clientHeight < 60;
+            const oldScroll = chatMessages.scrollTop;
+            data.messages.forEach(message => {
+                if (message.id != null && !displayedMessageIds.has(String(message.id))) {
+                    appendMessage(message.sender, message.message, message.id);
+                }
+            });
+            if (!wasNearBottom) chatMessages.scrollTop = oldScroll;
+        } catch (_) {
+            // Keep the current conversation and retry later.
+        } finally {
+            historySyncing = false;
+        }
+    }
+    window.setInterval(syncChatHistory, 5000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncChatHistory(); });
 
     function showTypingIndicator() {
         if (document.getElementById('typing-indicator')) {

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Clients\AccountController;
 use App\Http\Middleware\RedirectIfNotAuthenticated;
+use App\Http\Middleware\PreservePollingFlash;
 use App\Http\Controllers\Clients\AuthController;
 use App\Http\Controllers\Clients\ForgotPasswordController;
 use App\Http\Controllers\Clients\HomeController;
@@ -39,10 +40,11 @@ Route::get('/faq', function () {
 //guest
 Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'Showregister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register'])->name('post.register');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:registration')->name('post.register');
 
     Route::get('/login', [AuthController::class, 'Showlogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('post.login');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:customer-login')->name('post.login');
+    Route::post('/activation/resend', [AuthController::class, 'resendActivation'])->middleware('throttle:activation-resend')->name('activation.resend');
 
     Route::get('/forgot-password', [ForgotPasswordController::class, 'ShowforgotPassword'])->name('password.request');
     Route::post('/forgot-password', [ForgotPasswordController::class, 'forgotPassword'])->name('post.forgot-password');
@@ -62,6 +64,7 @@ Route::middleware(RedirectIfNotAuthenticated::class)->group(function () {
     // Các route khác dành cho người dùng đã đăng nhập
     Route::prefix('account')->group(function () {
         Route::get('/', [AccountController::class, 'index'])->name('account');
+        Route::get('/orders/statuses', [OrderController::class, 'accountStatuses'])->middleware(PreservePollingFlash::class)->name('account.orders.statuses');
         Route::put('/update', [AccountController::class, 'update'])->name('account.update');
 
         //change password
@@ -87,6 +90,7 @@ Route::middleware(RedirectIfNotAuthenticated::class)->group(function () {
 
     //Order
     Route::get('/order/{id}', [OrderController::class, 'ShowOrders'])->name('orders.show');
+    Route::get('/order/{id}/status', [OrderController::class, 'status'])->middleware(PreservePollingFlash::class)->name('orders.status');
     Route::post('/order/{id}/received', [OrderController::class, 'receivedOrder'])->name('orders.received');
     Route::post('/order/{id}/cancel', [OrderController::class, 'cancelOrder'])->name('orders.cancel');
     //Rating
@@ -94,11 +98,13 @@ Route::middleware(RedirectIfNotAuthenticated::class)->group(function () {
     Route::get('/review/{product}', [ReviewController::class, 'index'])->name('review.index');
     //Wishlist
     Route::get('/wishlist', [WishlistController::class, 'index'])->name('wishlist');
+    Route::get('/wishlist/live', [WishlistController::class, 'live'])->middleware(PreservePollingFlash::class)->name('wishlist.live');
     Route::post('/wishlist/add', [WishlistController::class, 'addToWishlist'])->name('wishlist.add');
     Route::post('/wishlist/remove', [WishlistController::class, 'removeFromWishlist'])->name('wishlist.remove');
 });
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
+Route::get('/products/live', [ProductController::class, 'live'])->middleware(PreservePollingFlash::class)->name('products.live');
 Route::get('/products/filter', [ProductController::class, 'filter'])->name('products.filter');
 //Detail product
 Route::get('/product/{slug}', [ProductController::class, 'detail'])->name('product.detail');
@@ -108,7 +114,7 @@ Route::get('/product/{slug}', [ProductController::class, 'detail'])->name('produ
 //Handel cart
 Route::post('/cart/add', [CartController::class, 'addToCart'])->block(10, 10)->name('cart.add');
 Route::post('/cart/remove', [CartController::class, 'removeFromCart'])->block(10, 10)->name('cart.remove');
-Route::get('/mini-cart', [CartController::class, 'loadMiniCart'])->name('cart.mini');
+Route::get('/mini-cart', [CartController::class, 'loadMiniCart'])->middleware(PreservePollingFlash::class)->block(10, 10)->name('cart.mini');
 
 //Handle page cart
 Route::get('/cart', [CartController::class, 'showCart'])->name('cart');
@@ -124,7 +130,7 @@ Route::get('/search', [SearchController::class, 'index'])->name('search');
 
 //Chat AI
 Route::get('/chat/history', [ChatController::class, 'getHistory'])
-    ->middleware('throttle:60,1')
+    ->middleware(['throttle:60,1', PreservePollingFlash::class])
     ->name('chat.history');
 Route::post('/chat/send', [ChatController::class, 'sendMessage'])
     ->middleware('throttle:20,1')

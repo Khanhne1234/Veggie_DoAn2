@@ -65,10 +65,11 @@
                                     <div class="input-item input-item-email ltn__custom-icon">
                                         <input type="email" name="email" placeholder="Nhập địa chỉ email" required>
                                     </div>
+                                    <p>Vui lòng kiểm tra kỹ địa chỉ email để nhận được phản hồi.</p>
                                 </div>
                             </div>
                             <div class="input-item input-item-textarea ltn__custom-icon">
-                                <textarea name="message" placeholder="Nhập tin nhắn"></textarea>
+                                <textarea name="message" placeholder="Nhập tin nhắn" required maxlength="5000"></textarea>
                             </div>
                             <div class="btn-wrapper mt-0">
                                 <button class="btn theme-btn-1 btn-effect-1 text-uppercase" type="submit">Gửi</button>

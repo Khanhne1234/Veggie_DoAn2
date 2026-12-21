@@ -33,7 +33,7 @@
                                     <div class="" role="tabpanel" data-example-id="togglable-tabs">
                                         <div class="tab-content">
                                             <div role="tabpanel" class="tab-pane active " aria-labelledby="home-tab">
-                                                <ul class="messages">
+                                                <ul class="messages" data-admin-live-region="notifications">
                                                     @foreach ($notifications as $notification)
                                                         <li>
                                                             <img src="{{ asset('assets/admin/images/bell.png') }}"

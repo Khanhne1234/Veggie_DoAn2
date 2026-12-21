@@ -6,6 +6,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
 use App\Models\PaymentRefund;
+use App\Models\PaypalPaymentAttempt;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
@@ -63,7 +64,7 @@ class OrderCancellationTest extends TestCase
         [$order, $product] = $this->orderFor($this->createInventoryCustomer());
         $admin = $this->adminWithOrderPermission();
 
-        $this->actingAs($admin, 'admin')->postJson(route('admin.order.cancel'), ['id' => $order->id])->assertOk();
+        $this->actingAs($admin, 'admin')->postJson(route('admin.order.cancel'), ['id' => $order->id, 'stock_confirmed' => true])->assertOk();
         $this->postJson(route('admin.order.cancel'), ['id' => $order->id])->assertStatus(409);
         $this->postJson(route('admin.order.confirm'), ['id' => $order->id])->assertStatus(409);
         $this->assertSame(5, $product->fresh()->stock);
@@ -76,7 +77,7 @@ class OrderCancellationTest extends TestCase
         $order->update(['status' => 'processing']);
         $admin = $this->adminWithOrderPermission();
 
-        $this->actingAs($admin, 'admin')->postJson(route('admin.order.cancel'), ['id' => $order->id])->assertOk();
+        $this->actingAs($admin, 'admin')->postJson(route('admin.order.cancel'), ['id' => $order->id, 'stock_confirmed' => true])->assertOk();
         $this->postJson(route('admin.order.cancel'), ['id' => $order->id])->assertStatus(409);
         $this->assertSame(5, $product->fresh()->stock);
         $this->assertSame('cancelled', $order->fresh()->status);
@@ -91,6 +92,70 @@ class OrderCancellationTest extends TestCase
     {
         [$order] = $this->orderFor($this->createInventoryCustomer());
         $this->actingAs($this->createInventoryCustomer())->get(route('orders.show', $order->id))->assertNotFound();
+    }
+
+    public function test_processing_cancellation_requires_stock_confirmation(): void
+    {
+        [$order, $product] = $this->orderFor($this->createInventoryCustomer());
+        $order->update(['status' => 'processing']);
+        $this->actingAs($this->adminWithOrderPermission(), 'admin')
+            ->postJson(route('admin.order.cancel'), ['id' => $order->id])->assertUnprocessable();
+        $this->assertSame('processing', $order->fresh()->status);
+        $this->assertSame(3, $product->fresh()->stock);
+        $this->postJson(route('admin.order.cancel'), ['id' => $order->id, 'stock_confirmed' => true])->assertOk();
+        $this->assertSame(5, $product->fresh()->stock);
+    }
+
+    public function test_cash_payment_requires_explicit_admin_confirmation_after_receipt(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        [$order] = $this->orderFor($customer);
+        $order->update(['status' => 'processing']);
+        $payment = Payment::create(['order_id' => $order->id, 'payment_method' => 'cash', 'amount' => 20000, 'status' => 'pending']);
+        $admin = $this->adminWithOrderPermission();
+        $this->actingAs($admin, 'admin')->post(route('admin.orders.cash.confirm', $order))->assertRedirect();
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->actingAs($customer, 'web')->post(route('orders.received', $order))->assertRedirect();
+        $this->assertSame('pending', $payment->fresh()->status);
+        $this->actingAs($admin, 'admin')->post(route('admin.orders.cash.confirm', $order))->assertRedirect();
+        $this->assertSame('completed', $payment->fresh()->status);
+        $this->assertNotNull($payment->fresh()->paid_at);
+    }
+
+    public function test_product_in_order_and_its_category_cannot_be_deleted(): void
+    {
+        [$order, $product] = $this->orderFor($this->createInventoryCustomer());
+        $admin = $this->adminWithOrderPermission();
+        foreach (['manage_products', 'manage_categories'] as $name) {
+            $admin->role->permissions()->syncWithoutDetaching([Permission::firstOrCreate(['name' => $name])->id]);
+        }
+        $this->actingAs($admin, 'admin')
+            ->postJson(route('admin.product.delete'), ['product_id' => $product->id])->assertStatus(409);
+        $this->postJson(route('admin.categories.delete'), ['category_id' => $product->category_id])->assertStatus(409);
+        $this->assertThrows(fn () => \Illuminate\Support\Facades\DB::table('products')->where('id', $product->id)->delete(), \Illuminate\Database\QueryException::class);
+        $this->assertThrows(fn () => \Illuminate\Support\Facades\DB::table('categories')->where('id', $product->category_id)->delete(), \Illuminate\Database\QueryException::class);
+        $this->assertDatabaseHas('order_items', ['order_id' => $order->id, 'product_id' => $product->id]);
+        $this->assertDatabaseHas('products', ['id' => $product->id]);
+    }
+
+    public function test_product_reserved_for_paypal_cannot_be_deleted_while_unrelated_product_can(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $reserved = $this->createInventoryProduct(5);
+        $unrelated = $this->createInventoryProduct(5);
+        PaypalPaymentAttempt::create([
+            'user_id' => $customer->id, 'address_id' => $address->id,
+            'status' => 'unknown', 'capture_request_id' => (string) \Illuminate\Support\Str::uuid(),
+            'quote_fingerprint' => str_repeat('a', 64), 'amount_vnd' => 20000, 'amount_usd' => '0.87',
+            'reservation_snapshot' => ['items' => [['product_id' => $reserved->id, 'quantity' => 1]]],
+        ]);
+        $admin = $this->adminWithOrderPermission();
+        $admin->role->permissions()->syncWithoutDetaching([Permission::firstOrCreate(['name' => 'manage_products'])->id]);
+        $this->actingAs($admin, 'admin')->postJson(route('admin.product.delete'), ['product_id' => $reserved->id])->assertStatus(409);
+        $this->postJson(route('admin.product.delete'), ['product_id' => $unrelated->id])->assertOk();
+        $this->assertDatabaseHas('products', ['id' => $reserved->id]);
+        $this->assertDatabaseMissing('products', ['id' => $unrelated->id]);
     }
 
     public function test_paypal_cancellation_refunds_once_and_restores_stock(): void
@@ -113,6 +178,23 @@ class OrderCancellationTest extends TestCase
         $this->assertSame('USD', $payment->refund->currency);
         Http::assertSentCount(2);
         Http::assertSent(fn ($request) => str_ends_with($request->url(), '/refund') && $request->hasHeader('PayPal-Request-Id', $payment->refund->request_id));
+    }
+
+    public function test_admin_cancellation_submits_paypal_refund_and_records_its_result(): void
+    {
+        [$order, $product] = $this->orderFor($this->createInventoryCustomer());
+        $payment = Payment::create(['order_id' => $order->id, 'payment_method' => 'paypal', 'transaction_id' => 'CAPTURE123', 'amount' => 20000, 'status' => 'completed']);
+        config(['services.paypal.mode' => 'sandbox', 'services.paypal.base_url' => 'https://api-m.sandbox.paypal.com', 'services.paypal.client_id' => 'test', 'services.paypal.client_secret' => 'secret']);
+        Http::fake([
+            '*/v1/oauth2/token' => Http::response(['access_token' => 'token']),
+            '*/v2/payments/captures/CAPTURE123/refund' => Http::response(['id' => 'REFUND123', 'status' => 'COMPLETED', 'amount' => ['value' => '0.87', 'currency_code' => 'USD']], 201),
+        ]);
+        $this->actingAs($this->adminWithOrderPermission(), 'admin')->postJson(route('admin.order.cancel'), ['id' => $order->id])->assertOk()->assertJsonPath('success', true);
+        $this->assertSame('cancelled', $order->fresh()->status);
+        $this->assertSame('completed', $payment->refund->status);
+        $this->assertSame('admin', $payment->refund->requested_by_type);
+        $this->assertSame(5, $product->fresh()->stock);
+        Http::assertSentCount(2);
     }
 
     public function test_timeout_is_unknown_and_retry_reuses_idempotency_key(): void

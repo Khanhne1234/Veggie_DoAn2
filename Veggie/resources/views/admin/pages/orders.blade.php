@@ -45,7 +45,7 @@
                                                             Dữ liệu được hiển thị dưới dang bảng, hỗ trợ tìm kiếm, sắp xếp
                                                             và thao tác nhanh.
                                                         </p>
-                                                        <table id="datatable-buttons"
+                                                        <table id="datatable-buttons" data-live-orders-url="{{ route('admin.orders.live-status') }}" data-orders-fragment-url="{{ route('admin.live.orders') }}"
                                                             class="table table-striped table-bordered"
                                                             style="width:100%; text-align: center;">
                                                             <thead>
@@ -62,7 +62,7 @@
                                                             </thead>
                                                             <tbody>
                                                                 @foreach ($order as $item)
-                                                                    <tr>
+                                                                    <tr data-order-id="{{ $item->id }}">
                                                                         <td>{{ $item->id }}</td>
                                                                         <td>{{ $item->user->name ?? 'N/A' }}</td>
                                                                         <td>
@@ -79,7 +79,7 @@
                                                                             @elseif($item->status == 'processing')
                                                                                 <span
                                                                                     class=" custom-badge badge badge-info">Đang
-                                                                                    vận chuyển</span>
+                                                                                    xử lý</span>
                                                                             @elseif($item->status == 'completed')
                                                                                 <span
 
@@ -91,7 +91,7 @@
                                                                                     hủy</span>
                                                                             @endif
                                                                         </td>
-                                                                        <td>
+                                                                        <td class="status-payment">
                                                                             @if ($item->payment?->refund)
                                                                                 @if ($item->payment->refund->status === 'completed')
                                                                                     <span class="custom-badge badge badge-success">Đã hoàn tiền</span>
@@ -100,7 +100,9 @@
                                                                                 @else
                                                                                     <span class="custom-badge badge badge-warning">Đang hoàn tiền</span>
                                                                                 @endif
-                                                                            @elseif ($item->status == 'completed' || ($item->payment && $item->payment->status == 'completed'))
+                                                                            @elseif (in_array($item->status, ['cancelled', 'canceled'], true) && $item->payment?->status !== 'completed')
+                                                                                <span class="custom-badge badge badge-secondary">Không cần thanh toán</span>
+                                                                            @elseif ($item->payment && $item->payment->status == 'completed')
                                                                                 <span
                                                                                     class=" custom-badge badge badge-success">Đã
                                                                                     thanh toán</span>
@@ -127,12 +129,10 @@
                                                                                     aria-expanded="false">
                                                                                 </button>
                                                                                 <div class="dropdown-menu">
-                                                                                    @if ($item->status == 'pending')
-                                                                                        <a class="dropdown-item confirm-order"
+                                                                                        <a class="dropdown-item confirm-order" @unless($item->status == 'pending') style="display:none" @endunless
                                                                                             href="javascript:void(0)"
                                                                                             data-id="{{ $item->id }}">Xác
                                                                                             nhận</a>
-                                                                                    @endif
                                                                                     <a class="dropdown-item" target="_blank"
                                                                                         href="{{ route('admin.order_detail', ['id' => $item->id]) }}">Xem
                                                                                         chi tiết</a>
@@ -143,6 +143,7 @@
                                                                 @endforeach
                                                             </tbody>
                                                         </table>
+                                                        <div id="live-order-modals"></div>
                                                         @foreach ($order as $item)
                                                             {{-- Modal Address --}}
                                                             <div class="modal fade"

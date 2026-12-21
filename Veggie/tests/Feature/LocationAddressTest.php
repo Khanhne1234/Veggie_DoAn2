@@ -122,5 +122,23 @@ class LocationAddressTest extends TestCase
         $this->assertDatabaseHas('shipping_addresses', ['id' => $address->id]);
         $this->assertDatabaseHas('orders', ['id' => $order->id]);
     }
+
+    public function test_address_reserved_for_unresolved_paypal_cannot_be_deleted(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        \App\Models\PaypalPaymentAttempt::create([
+            'user_id' => $customer->id, 'address_id' => $address->id,
+            'capture_request_id' => (string) \Illuminate\Support\Str::uuid(),
+            'quote_fingerprint' => str_repeat('a', 64), 'amount_vnd' => 10000,
+            'amount_usd' => '0.43', 'status' => 'unknown',
+            'reservation_snapshot' => ['items' => []],
+        ]);
+
+        $this->actingAs($customer)
+            ->deleteJson('/account/addresses/'.$address->id, [], ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertStatus(422);
+        $this->assertDatabaseHas('shipping_addresses', ['id' => $address->id]);
+    }
 }
 
