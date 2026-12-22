@@ -22,7 +22,7 @@
     <link rel="stylesheet" href="{{ asset('assets/clients/css/style.css') }}">
     <!-- Responsive css -->
     <link rel="stylesheet" href="{{ asset('assets/clients/css/responsive.css') }}">
-    <link rel="stylesheet" href="{{ asset('assets/clients/css/custom.css') }}">
+    <link rel="stylesheet" href="{{ asset('assets/clients/css/custom.css') }}?v={{ filemtime(public_path('assets/clients/css/custom.css')) }}">
 
     <!-- Toastr css -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" />
@@ -83,7 +83,7 @@
     @endif
     <!--Jquery toastr-->
     <!--Javascript-->
-    <script src="{{ asset('assets/clients/js/custom.js') }}"></script>
+    <script src="{{ asset('assets/clients/js/custom.js') }}?v={{ filemtime(public_path('assets/clients/js/custom.js')) }}"></script>
     <script src="{{ asset('assets/clients/js/product-live.js') }}?v={{ filemtime(public_path('assets/clients/js/product-live.js')) }}" defer></script>
     <script src="{{ asset('assets/clients/js/cart-live.js') }}?v={{ filemtime(public_path('assets/clients/js/cart-live.js')) }}" defer></script>
     <script src="https://www.paypal.com/sdk/js?client-id={{ config('services.paypal.client_id') }}&currency=USD"></script>

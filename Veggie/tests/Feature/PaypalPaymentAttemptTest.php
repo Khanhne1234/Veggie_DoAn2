@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\PaypalPaymentAttempt;
+use App\Models\DiscountCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\BuildsInventoryFixtures;
@@ -30,6 +31,57 @@ class PaypalPaymentAttemptTest extends TestCase
         return ['status' => 'COMPLETED', 'purchase_units' => [['payments' => ['captures' => [[
             'id' => 'CAPTURE-123', 'status' => 'COMPLETED', 'amount' => ['currency_code' => 'USD', 'value' => '2.00'],
         ]]]]]];
+    }
+
+    public function test_paypal_order_uses_quoted_discount_and_consumes_one_use(): void
+    {
+        [$user, $address] = $this->setupCheckout();
+        $discount = DiscountCode::create([
+            'code' => 'PAYPAL', 'type' => 'fixed', 'value' => 23000, 'usage_limit' => 1,
+            'starts_at' => now(DiscountCode::TIMEZONE)->subDay(), 'ends_at' => now(DiscountCode::TIMEZONE)->addDay(),
+            'active' => true, 'created_by' => $user->id,
+        ]);
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/v1/oauth2/token')) return Http::response(['access_token' => 'test']);
+            if (str_ends_with($request->url(), '/v2/checkout/orders')) return Http::response(['id' => 'ORDER-123'], 201);
+            if (str_ends_with($request->url(), '/capture')) {
+                $details = $this->completedDetails();
+                $details['purchase_units'][0]['payments']['captures'][0]['amount']['value'] = '1.00';
+                return Http::response($details, 201);
+            }
+            return Http::response(['status' => 'APPROVED']);
+        });
+        $this->postJson('/checkout/quote', ['address_id' => $address->id, 'discount_code' => 'paypal'])
+            ->assertOk()->assertJsonPath('discount_amount', 23000)->assertJsonPath('total', 23000);
+        $id = $this->postJson('/checkout/paypal/prepare', ['address_id' => $address->id, 'discount_code' => 'PAYPAL'])
+            ->assertOk()->json('attempt_id');
+        $this->postJson('/checkout/paypal', ['attempt_id' => $id])->assertOk()->assertJsonPath('success', true);
+        $this->postJson('/checkout/paypal', ['attempt_id' => $id])->assertOk()->assertJsonPath('success', true);
+        $this->assertSame(1, $discount->fresh()->used_count);
+        $this->assertDatabaseHas('orders', ['user_id' => $user->id, 'discount_code' => 'PAYPAL', 'discount_amount' => 23000, 'total_price' => 23000]);
+    }
+
+    public function test_paypal_rechecks_a_discount_before_capture(): void
+    {
+        [$user, $address] = $this->setupCheckout();
+        $discount = DiscountCode::create([
+            'code' => 'PAYPAL', 'type' => 'fixed', 'value' => 23000, 'usage_limit' => 1,
+            'starts_at' => now(DiscountCode::TIMEZONE)->subDay(), 'ends_at' => now(DiscountCode::TIMEZONE)->addDay(),
+            'active' => true, 'created_by' => $user->id,
+        ]);
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/v1/oauth2/token')) return Http::response(['access_token' => 'test']);
+            if (str_ends_with($request->url(), '/v2/checkout/orders')) return Http::response(['id' => 'ORDER-123'], 201);
+            return Http::response(['status' => 'APPROVED']);
+        });
+        $this->postJson('/checkout/quote', ['address_id' => $address->id, 'discount_code' => 'PAYPAL'])->assertOk();
+        $id = $this->postJson('/checkout/paypal/prepare', ['address_id' => $address->id, 'discount_code' => 'PAYPAL'])
+            ->assertOk()->json('attempt_id');
+        $discount->update(['active' => false]);
+        $this->postJson('/checkout/paypal', ['attempt_id' => $id])->assertUnprocessable()->assertJsonValidationErrors('discount_code');
+        $this->assertSame(0, $discount->fresh()->used_count);
+        $this->assertDatabaseCount('orders', 0);
+        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/capture'));
     }
 
     public function test_server_capture_and_repeated_request_create_only_one_order(): void

@@ -717,7 +717,9 @@ $(document).ready(function () {
                 }
             },
             error: function (xhr, status, error) {
-                toastr.error('Đã có lỗi xảy ra');
+                const errors = xhr.responseJSON && xhr.responseJSON.errors;
+                const firstError = errors && Object.values(errors).flat()[0];
+                toastr.error(firstError || 'Đã có lỗi xảy ra');
             }
         });
     }

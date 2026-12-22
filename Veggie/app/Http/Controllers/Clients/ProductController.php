@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Review;
-use App\Models\OrderItem;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -124,10 +123,7 @@ class ProductController extends Controller
         if (Auth::check()) {
             $user = Auth::user();
 
-            $hasPurchased = OrderItem::whereHas('order', function ($query) use ($user) {
-                $query->where('user_id', $user->id)
-                    ->whereIn('status', ['pending', 'completed']); // Chỉ tính các đơn hàng đang xử lý hoặc đã hoàn thành
-            })->where('product_id', $product->id)->exists();
+            $hasPurchased = Review::hasCompletedPurchase($user->id, $product->id);
 
             $hasReviewed = Review::where('user_id', $user->id)
                 ->where('product_id', $product->id)

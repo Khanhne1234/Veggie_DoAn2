@@ -78,7 +78,7 @@
         </script>
     @endif
     <!--Javascript-->
-    <script src="{{ asset('assets/clients/js/custom.js') }}"></script>
+    <script src="{{ asset('assets/clients/js/custom.js') }}?v={{ filemtime(public_path('assets/clients/js/custom.js')) }}"></script>
     <script src="{{ asset('assets/clients/js/cart-live.js') }}?v={{ filemtime(public_path('assets/clients/js/cart-live.js')) }}" defer></script>
     <script src="{{ asset('assets/clients/js/product-live.js') }}?v={{ filemtime(public_path('assets/clients/js/product-live.js')) }}" defer></script>
     @include('clients.partials.chat_ai')

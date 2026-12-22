@@ -789,6 +789,7 @@ $(document).ready(function () {
                         : "Khong the hoan tat thanh toan PayPal."),
             );
             error.paypalTerminalFailure = responseData?.terminal_failed === true;
+            error.discountInvalid = Array.isArray(responseData?.errors?.discount_code);
             throw error;
         }
 
@@ -857,6 +858,11 @@ $(document).ready(function () {
                                 }
                             })
                             .catch(function (error) {
+                                if (error.discountInvalid) {
+                                    window.checkoutQuoteReady = false;
+                                    toastr.warning(error.message, 'Mã giảm giá không hợp lệ');
+                                    return;
+                                }
                                 if (error.paypalTerminalFailure) {
                                     toastr.warning(error.message, 'Giao dịch đã hủy', { timeOut: 0, extendedTimeOut: 0 });
                                     return;
@@ -951,8 +957,8 @@ $(document).ready(function () {
 
                     // Tải lại phần đánh giá sau khi gửi thành công
                 },
-                error: function (xhr, status, error) {
-                    alert("Lỗi khi gửi đánh giá: " + error);
+                error: function (xhr) {
+                    toastr.error(xhr.responseJSON?.message || "Không thể gửi đánh giá. Vui lòng thử lại.", "Lỗi");
                 },
             });
         });
@@ -1008,17 +1014,22 @@ $(document).ready(function () {
         $.ajax({
             url: "/wishlist/add",
             type: "POST",
+            dataType: "json",
             data: {
                 product_id: productId,
             },
             success: function (response) {
-                if (response.status) {
+                if (response && response.status === true) {
                     hideClientModal("#quick_view_modal-" + productId);
                     showClientModal("#liton_wishlist_modal-" + productId);
+                } else {
+                    alert(response?.message || "Không thể thêm sản phẩm vào danh sách yêu thích.");
                 }
             },
             error: function (xhr, status, error) {
-                let message = "Có lỗi xảy ra";
+                let message = xhr.status === 401 || (xhr.status === 200 && status === "parsererror")
+                    ? "Vui lòng đăng nhập lại để thêm sản phẩm vào danh sách yêu thích."
+                    : "Không thể thêm sản phẩm vào danh sách yêu thích. Vui lòng thử lại.";
                 if (xhr.responseJSON && xhr.responseJSON.message) {
                     message = xhr.responseJSON.message;
                 }

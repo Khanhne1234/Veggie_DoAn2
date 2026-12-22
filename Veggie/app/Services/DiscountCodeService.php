@@ -14,8 +14,18 @@ class DiscountCodeService
             $query->lockForUpdate();
         }
         $discount = $query->first();
-        if (!$discount || !$discount->active || $discount->starts_at->isFuture() || $discount->ends_at->isPast() || $discount->used_count >= $discount->usage_limit || $subtotal <= 0) {
-            throw ValidationException::withMessages(['discount_code' => 'Mã giảm giá không hợp lệ, chưa bắt đầu hoặc đã hết lượt sử dụng.']);
+        $status = $discount?->availabilityStatus();
+        $message = match (true) {
+            !$discount => 'Mã giảm giá không tồn tại.',
+            $subtotal <= 0 => 'Không thể áp dụng mã cho giỏ hàng này.',
+            $status === 'inactive' => 'Mã giảm giá đã ngừng hoạt động.',
+            $status === 'expired' => 'Mã giảm giá đã hết hạn.',
+            $status === 'exhausted' => 'Mã giảm giá đã hết lượt sử dụng.',
+            $status === 'upcoming' => 'Mã giảm giá chưa bắt đầu. Thời gian bắt đầu: '.$discount->starts_at->format('d/m/Y H:i').' (giờ Việt Nam).',
+            default => null,
+        };
+        if ($message !== null) {
+            throw ValidationException::withMessages(['discount_code' => $message]);
         }
         return $discount;
     }

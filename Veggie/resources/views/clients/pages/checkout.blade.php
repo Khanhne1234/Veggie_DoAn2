@@ -159,19 +159,26 @@
 
                             <div class="checkout-summary__discount">
                                 <label for="discount-code">Mã giảm giá</label>
-                                @if ($availableDiscounts->isNotEmpty())
-                                    <label class="checkout-summary__select-label" for="available-discounts">Chọn mã đang phát hành</label>
-                                    <select id="available-discounts" class="w-100">
-                                        <option value="">Chọn mã giảm giá</option>
-                                        @foreach ($availableDiscounts as $discount)
-                                            <option value="{{ $discount->code }}">{{ $discount->code }} — Giảm {{ number_format($discount->value, 0, ',', '.') }}{{ $discount->type === 'percent' ? '%' : ' đ' }} · Hết hạn {{ $discount->ends_at->format('d/m/Y H:i') }}</option>
-                                        @endforeach
-                                    </select>
-                                @endif
+                                <p class="checkout-summary__discount-hint">Chọn ưu đãi đang có hoặc nhập mã và nhấn Áp dụng.</p>
                                 <div class="checkout-summary__code">
-                                    <input id="discount-code" type="text" placeholder="Nhập mã giảm giá(nếu có)" value="{{ old('discount_code') }}" autocomplete="off">
+                                    <input id="discount-code" type="text" placeholder="Nhập mã giảm giá" value="{{ old('discount_code') }}" autocomplete="off" maxlength="50" aria-describedby="quote-message">
                                     <button type="button" id="apply-discount">Áp dụng</button>
                                 </div>
+                                @if ($availableDiscounts->isNotEmpty())
+                                    <details class="checkout-summary__offers" id="discount-offers">
+                                        <summary>Chọn mã đang có ({{ $availableDiscounts->count() }})</summary>
+                                        <div class="checkout-summary__offer-list">
+                                            @foreach ($availableDiscounts as $discount)
+                                                <button type="button" class="checkout-summary__offer" data-discount-code="{{ $discount->code }}">
+                                                    <span><strong>{{ $discount->code }}</strong><span>Giảm {{ rtrim(rtrim(number_format($discount->value, 2, ',', '.'), '0'), ',') }}{{ $discount->type === 'percent' ? '%' : ' đ' }}</span></span>
+                                                    <small>Hết hạn {{ $discount->ends_at->format('d/m/Y H:i') }}</small>
+                                                </button>
+                                            @endforeach
+                                        </div>
+                                    </details>
+                                @else
+                                    <p class="checkout-summary__discount-hint checkout-summary__discount-hint--empty">Hiện chưa có mã đang phát hành. Bạn vẫn có thể nhập mã của mình.</p>
+                                @endif
                                 <p id="quote-message" role="status" aria-live="polite"></p>
                             </div>
 

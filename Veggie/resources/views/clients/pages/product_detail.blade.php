@@ -37,11 +37,10 @@
                                             'product' => $product,
                                         ])
                                     </div>
-                                    <h3 data-live-name>{{ $product->name }}</h3>
+                                    <h3><span data-live-name>{{ $product->name }}</span> <span class="product-stock-inline">(<span data-live-stock aria-live="polite">{{ $product->status === 'in_stock' && $product->stock > 0 ? 'Còn '.$product->stock : 'Hết hàng' }}</span>)</span></h3>
                                     <div class="product-price">
                                         <span data-live-price>{{ number_format($product->price, 0, ',', '.') }} VNĐ</span>
                                     </div>
-                                    <p data-live-stock aria-live="polite">{{ $product->status === 'in_stock' && $product->stock > 0 ? 'Còn '.$product->stock.' sản phẩm' : 'Hết hàng' }}</p>
                                     <div class="modal-product-meta ltn__product-details-menu-1">
                                         <ul>
                                             <li>
@@ -77,8 +76,8 @@
                                     <div class="ltn__product-details-menu-3">
                                         <ul>
                                             <li>
-                                                <a href="javascript:void(0)" title="Yêu thích" data-bs-toggle="modal"
-                                                    data-bs-target="#liton_wishlist_modal-{{ $product->id }}">
+                                                <a href="javascript:void(0)" title="Yêu thích" class="add-to-wishlist"
+                                                    data-id="{{ $product->id }}">
                                                     <i class="far fa-heart"></i></a>
                                                 <span>Thêm vào danh sách yêu thích</span>
                                             </li>
@@ -172,7 +171,7 @@
                                                 </div>
                                                 <input type="hidden" name="rating" id="rating-value" value="0">
                                                 <div class="input-item input-item-textarea ltn__custom-icon">
-                                                    <textarea placeholder="Nhập đánh giá của bạn..." id="review-content"></textarea>
+                                                    <textarea placeholder="Nhập đánh giá của bạn (tối đa 255 ký tự)..." id="review-content" maxlength="255" required></textarea>
                                                 </div>
                                                 <div class="btn-wrapper">
                                                     <button class="btn theme-btn-1 btn-effect-1 text-uppercase"
@@ -180,6 +179,10 @@
                                                 </div>
                                             </form>
                                         </div>
+                                    @elseif (Auth::check() && $hasReviewed)
+                                        <p>Bạn đã đánh giá sản phẩm này.</p>
+                                    @elseif (Auth::check())
+                                        <p>Bạn có thể đánh giá sau khi xác nhận đã nhận sản phẩm trong đơn hàng.</p>
                                     @endif
                                 </div>
                             </div>
@@ -226,8 +229,8 @@
                                             </a>
                                         </li>
                                         <li>
-                                            <a href="javascript:void(0)" title="Yêu thích" data-bs-toggle="modal"
-                                                data-bs-target="#liton_wishlist_modal-{{ $product->id }}">
+                                            <a href="javascript:void(0)" title="Yêu thích" class="add-to-wishlist"
+                                                data-id="{{ $product->id }}">
                                                 <i class="far fa-heart"></i></a>
                                         </li>
                                     </ul>
@@ -240,12 +243,11 @@
                                     ])
                                 </div>
                                 <h2 class="product-title"><a
-                                        href="{{ route('product.detail', $product->slug) }}" data-live-name>{{ $product->name }}</a>
+                                        href="{{ route('product.detail', $product->slug) }}" data-live-name>{{ $product->name }}</a> <span class="product-stock-inline">(<span data-live-stock>{{ $product->status === 'in_stock' && $product->stock > 0 ? 'Còn '.$product->stock : 'Hết hàng' }}</span>)</span>
                                 </h2>
                                 <div class="product-price">
                                     <span data-live-price>{{ number_format($product->price, 0, ',', '.') }} VNĐ</span>
                                 </div>
-                                <small data-live-stock>{{ $product->status === 'in_stock' && $product->stock > 0 ? 'Còn '.$product->stock : 'Hết hàng' }}</small>
                             </div>
                         </div>
                     </div>

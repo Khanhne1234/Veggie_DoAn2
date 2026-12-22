@@ -908,6 +908,13 @@ body.ltn__utilize-open #scrollUp {
     }
 }
 
+/* Stock is secondary to the product name, but stays visible next to it. */
+.product-stock-inline {
+    color: #65746b;
+    font-size: 0.7em;
+    font-weight: 500;
+}
+
 /* Checkout order summary */
 .checkout-summary__card {
     padding: 28px;
@@ -965,14 +972,17 @@ body.ltn__utilize-open #scrollUp {
     font-weight: 600;
 }
 
-.checkout-summary__discount .checkout-summary__select-label {
-    margin-top: 12px;
+.checkout-summary__discount-hint {
+    margin: 0 0 12px;
     color: #667369;
     font-size: 14px;
-    font-weight: 400;
+    line-height: 1.5;
 }
 
-.checkout-summary__discount select,
+.checkout-summary__discount-hint--empty {
+    margin: 10px 0 0;
+}
+
 .checkout-summary__code input {
     height: 48px;
     margin: 0;
@@ -980,11 +990,6 @@ body.ltn__utilize-open #scrollUp {
     background-color: #fff;
     color: #243429;
     font-size: 15px;
-}
-
-.checkout-summary__discount select {
-    margin-bottom: 12px;
-    padding: 0 40px 0 14px;
 }
 
 .checkout-summary__code {
@@ -1015,7 +1020,55 @@ body.ltn__utilize-open #scrollUp {
     border-color: #567b00;
 }
 
-.checkout-summary__discount :is(input, select, button):focus-visible {
+.checkout-summary__offers {
+    margin-top: 12px;
+}
+
+.checkout-summary__offers summary {
+    color: #527900;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.checkout-summary__offer-list {
+    display: grid;
+    gap: 8px;
+    max-height: 240px;
+    overflow-y: auto;
+    padding: 10px 2px 2px;
+}
+
+.checkout-summary__offer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d5ddd1;
+    background: #fff;
+    color: #243429;
+    text-align: left;
+    cursor: pointer;
+}
+
+.checkout-summary__offer:hover {
+    border-color: #6c9900;
+    background: #f7faef;
+}
+
+.checkout-summary__offer > span {
+    display: grid;
+    gap: 2px;
+}
+
+.checkout-summary__offer small {
+    color: #667369;
+    text-align: right;
+}
+
+.checkout-summary__discount :is(input, button, summary):focus-visible {
     outline: 2px solid #507b16;
     outline-offset: 2px;
 }

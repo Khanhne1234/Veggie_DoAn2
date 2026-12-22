@@ -49,9 +49,7 @@ class CheckoutController extends Controller
             $defaultAddress = $addresses->firstWhere('id', $selectedAddressId) ?? $defaultAddress;
         }
         $totalPrice = $cartItems->sum(fn ($item) => $item->quantity * $item->product->price);
-        $availableDiscounts = DiscountCode::where('active', true)
-            ->where('starts_at', '<=', now())->where('ends_at', '>=', now())
-            ->whereColumn('used_count', '<', 'usage_limit')->orderBy('ends_at')->get();
+        $availableDiscounts = DiscountCode::available()->orderBy('ends_at')->get();
 
         return view('clients.pages.checkout', compact('addresses', 'defaultAddress', 'cartItems', 'totalPrice', 'availableDiscounts'));
     }
@@ -65,6 +63,7 @@ class CheckoutController extends Controller
 
     public function quote(Request $request)
     {
+        $request->validate(['discount_code' => ['nullable', 'string', 'max:50']]);
         $address = ShippingAddress::where('user_id', Auth::id())->findOrFail($request->input('address_id'));
         $items = CartItem::where('user_id', Auth::id())->with('product')
             ->orderBy('product_id')->orderBy('id')->get();
@@ -173,6 +172,7 @@ class CheckoutController extends Controller
 
     public function preparePaypal(Request $request)
     {
+        $request->validate(['discount_code' => ['nullable', 'string', 'max:50']]);
         // This integration is deliberately limited to test transactions.
         if (!$this->paypalSandboxOnly()) {
             return response()->json(['message' => 'Thanh toán PayPal chỉ hỗ trợ môi trường Sandbox.'], 503);
@@ -489,6 +489,7 @@ class CheckoutController extends Controller
 
     private function createOrder(Request $request, string $paymentMethod, ?PaypalPaymentAttempt $attempt = null, ?string $lease = null): Order
     {
+        $request->validate(['discount_code' => ['nullable', 'string', 'max:50']]);
         return DB::transaction(function () use ($request, $paymentMethod, $attempt, $lease) {
             // All checkout paths take the customer lock before the attempt lock.
             $user = User::whereKey($attempt?->user_id ?? Auth::id())->lockForUpdate()->firstOrFail();

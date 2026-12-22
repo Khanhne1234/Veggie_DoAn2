@@ -37,11 +37,10 @@
                              ])
                          </div>
                          <h2 class="product-title"><a
-                                 href="{{ route('product.detail', $product->slug) }}" data-live-name>{{ $product->name }}</a></h2>
+                                 href="{{ route('product.detail', $product->slug) }}" data-live-name>{{ $product->name }}</a> <span class="product-stock-inline">(<span data-live-stock>{{ $product->status === 'in_stock' && $product->stock > 0 ? 'Còn '.$product->stock : 'Hết hàng' }}</span>)</span></h2>
                          <div class="product-price">
                              <span data-live-price>{{ number_format($product->price, 0, ',', '.') }} VNĐ</span>
                          </div>
-                         <small data-live-stock>{{ $product->status === 'in_stock' && $product->stock > 0 ? 'Còn '.$product->stock : 'Hết hàng' }}</small>
                      </div>
                  </div>
              </div>

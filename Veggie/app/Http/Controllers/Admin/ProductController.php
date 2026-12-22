@@ -79,8 +79,14 @@ class ProductController extends Controller
             'category_id' => 'required',
             'description' => 'required|string|max:255',
             'price' => 'required|numeric|min:0|max:99999999',
+            'stock' => 'required|integer|min:0|max:2147483647',
             'images' => 'nullable|array',
             'images.*' => 'image|mimes:jpeg,png,jpg,gif,svg,webp|max:2048',
+        ], [
+            'stock.required' => 'Vui lòng nhập số lượng sản phẩm.',
+            'stock.integer' => 'Số lượng sản phẩm phải là số nguyên.',
+            'stock.min' => 'Số lượng sản phẩm không được nhỏ hơn 0.',
+            'stock.max' => 'Số lượng sản phẩm vượt quá giới hạn cho phép.',
         ]);
         $product = Product::findOrFail($request->id);
         $product->update([

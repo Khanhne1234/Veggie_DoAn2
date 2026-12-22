@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class AccountController extends Controller
 {
@@ -24,9 +25,15 @@ class AccountController extends Controller
         if ($request->type === "profile") {
             $request->validate([
                 'name' => 'required|string|min:3',
-                'email' => 'required',
+                'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
                 'phone' => 'nullable|string|max:15',
                 'address' => 'required|string|min:3',
+            ], [
+                'email.required' => 'Vui lòng nhập email.',
+                'email.string' => 'Email không hợp lệ.',
+                'email.email' => 'Email không đúng định dạng.',
+                'email.max' => 'Email không được dài quá 255 ký tự.',
+                'email.unique' => 'Email đã được sử dụng bởi tài khoản khác.',
             ]);
             $user->update([
                 'name' => $request->name,

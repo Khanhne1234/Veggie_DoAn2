@@ -3,7 +3,7 @@
     const address = document.getElementById('list_address');
     const code = document.getElementById('discount-code');
     const submittedCode = document.getElementById('submitted-discount-code');
-    const availableDiscounts = document.getElementById('available-discounts');
+    const discountOffers = document.getElementById('discount-offers');
     const message = document.getElementById('quote-message');
     const legacyNotice = document.getElementById('legacy-address-notice');
     const legacyLink = document.getElementById('legacy-address-review');
@@ -43,7 +43,7 @@
             total.dataset.totalVnd = data.total;
             window.jQuery(total).data('total-vnd', data.total);
             submittedCode.value = code.value.trim();
-            message.textContent = data.message || '';
+            message.textContent = data.message || (submittedCode.value ? 'Đã áp dụng mã ' + submittedCode.value.toUpperCase() + '.' : '');
             window.checkoutQuoteReady = true;
         } catch (exception) {
             if (sequence === quoteSequence) message.textContent = exception.message || 'Không thể tính tổng tiền. Vui lòng thử lại.';
@@ -92,9 +92,6 @@
     });
     document.getElementById('apply-discount').addEventListener('click', quote);
     code.addEventListener('input', () => {
-        if (availableDiscounts && availableDiscounts.value !== code.value.trim()) {
-            availableDiscounts.value = '';
-        }
         if (!code.value.trim()) {
             quote();
             return;
@@ -106,9 +103,12 @@
         document.querySelector('.totalPrice_Checkout').textContent = '—';
         message.textContent = 'Nhấn Áp dụng để cập nhật tổng tiền.';
     });
-    availableDiscounts?.addEventListener('change', event => {
-        code.value = event.target.value;
-        quote();
+    discountOffers?.querySelectorAll('[data-discount-code]').forEach(offer => {
+        offer.addEventListener('click', () => {
+            code.value = offer.dataset.discountCode;
+            discountOffers.open = false;
+            quote();
+        });
     });
     document.querySelector('.ltn__checkout-payment-method form').addEventListener('submit', event => {
         if (!window.checkoutQuoteReady) { event.preventDefault(); message.textContent = 'Vui lòng cập nhật tổng tiền trước khi đặt hàng.'; }

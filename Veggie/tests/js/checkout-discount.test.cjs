@@ -28,10 +28,14 @@ class Element {
 
 function setup() {
     const ids = Object.fromEntries([
-        'list_address', 'discount-code', 'submitted-discount-code', 'available-discounts',
+        'list_address', 'discount-code', 'submitted-discount-code', 'discount-offers',
         'quote-message', 'legacy-address-notice', 'legacy-address-review',
         'shipping-fee', 'discount-amount', 'apply-discount',
     ].map(id => [id, new Element()]));
+    const offer = new Element();
+    offer.dataset.discountCode = 'SAVE10';
+    ids['discount-offers'].querySelectorAll = () => [offer];
+    ids['discount-offers'].open = true;
     const total = new Element();
     const checkoutItems = { querySelectorAll: () => [] };
     const paymentForm = new Element();
@@ -56,7 +60,7 @@ function setup() {
         pending.push({ payload: JSON.parse(options.body), resolve });
     });
     vm.runInNewContext(script, { document, window, fetch, Number });
-    return { ids, total, paymentForm, pending, window };
+    return { ids, offer, total, paymentForm, pending, window };
 }
 
 async function resolveQuote(request, { total, discount }) {
@@ -64,17 +68,18 @@ async function resolveQuote(request, { total, discount }) {
     await new Promise(resolve => setImmediate(resolve));
 }
 
-test('deselecting a discount requests and displays a new undiscounted quote', async () => {
+test('selecting an offer applies it and clearing the input requotes without it', async () => {
     const state = setup();
     await resolveQuote(state.pending.shift(), { total: 85000, discount: 0 });
 
-    state.ids['available-discounts'].value = 'SAVE10';
-    state.ids['available-discounts'].trigger('change');
+    state.offer.trigger('click');
+    assert.equal(state.ids['discount-code'].value, 'SAVE10');
+    assert.equal(state.ids['discount-offers'].open, false);
     await resolveQuote(state.pending.shift(), { total: 78000, discount: 7000 });
     assert.equal(state.ids['submitted-discount-code'].value, 'SAVE10');
 
-    state.ids['available-discounts'].value = '';
-    state.ids['available-discounts'].trigger('change');
+    state.ids['discount-code'].value = '';
+    state.ids['discount-code'].trigger('input');
     const request = state.pending.shift();
     assert.equal(request.payload.discount_code, '');
     assert.equal(state.window.checkoutQuoteReady, false);
@@ -88,13 +93,11 @@ test('deselecting a discount requests and displays a new undiscounted quote', as
 test('editing a code invalidates the displayed total and clearing it recalculates', async () => {
     const state = setup();
     await resolveQuote(state.pending.shift(), { total: 85000, discount: 0 });
-    state.ids['available-discounts'].value = 'SAVE10';
-    state.ids['available-discounts'].trigger('change');
+    state.offer.trigger('click');
     await resolveQuote(state.pending.shift(), { total: 78000, discount: 7000 });
 
     state.ids['discount-code'].value = 'OTHER';
     state.ids['discount-code'].trigger('input');
-    assert.equal(state.ids['available-discounts'].value, '');
     assert.equal(state.total.textContent, '—');
     assert.equal(state.ids['discount-amount'].textContent, '—');
     assert.equal(state.paymentForm.trigger('submit').defaultPrevented, true);
@@ -112,11 +115,10 @@ test('editing a code invalidates the displayed total and clearing it recalculate
 test('a late discounted response cannot overwrite the newer undiscounted quote', async () => {
     const state = setup();
     await resolveQuote(state.pending.shift(), { total: 85000, discount: 0 });
-    state.ids['available-discounts'].value = 'SAVE10';
-    state.ids['available-discounts'].trigger('change');
+    state.offer.trigger('click');
     const oldRequest = state.pending.shift();
-    state.ids['available-discounts'].value = '';
-    state.ids['available-discounts'].trigger('change');
+    state.ids['discount-code'].value = '';
+    state.ids['discount-code'].trigger('input');
     const newRequest = state.pending.shift();
 
     await resolveQuote(newRequest, { total: 85000, discount: 0 });
@@ -125,4 +127,18 @@ test('a late discounted response cannot overwrite the newer undiscounted quote',
     assert.equal(state.ids['discount-amount'].textContent, '0 đ');
     assert.equal(state.ids['submitted-discount-code'].value, '');
     assert.equal(state.window.checkoutQuoteReady, true);
+});
+
+test('a typed code is sent only when the user applies it', async () => {
+    const state = setup();
+    await resolveQuote(state.pending.shift(), { total: 85000, discount: 0 });
+    state.ids['discount-code'].value = ' manual ';
+    state.ids['discount-code'].trigger('input');
+    assert.equal(state.pending.length, 0);
+    state.ids['apply-discount'].trigger('click');
+    const request = state.pending.shift();
+    assert.equal(request.payload.discount_code, 'manual');
+    await resolveQuote(request, { total: 80000, discount: 5000 });
+    assert.equal(state.ids['submitted-discount-code'].value, 'manual');
+    assert.match(state.ids['quote-message'].textContent, /MANUAL/);
 });

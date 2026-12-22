@@ -31,4 +31,26 @@ class ProductLiveStatusTest extends TestCase
         $this->get(route('products.index'))->assertOk()->assertSee('data-live-product="'.$product->id.'"', false);
         $this->get(route('product.detail', $product->slug))->assertOk()->assertSee('data-live-stock', false);
     }
+
+    public function test_stock_is_next_to_the_name_and_keeps_a_separate_live_update_target(): void
+    {
+        $product = $this->createInventoryProduct(89);
+        $this->createInventoryProduct(0);
+
+        foreach ([route('products.index'), route('search', ['keyword' => 'Cà chua']), route('product.detail', $product->slug)] as $url) {
+            $response = $this->get($url)->assertOk();
+            $document = new \DOMDocument();
+            $document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new \DOMXPath($document);
+            $headings = $xpath->query('//h2[.//*[@data-live-name] and .//*[@data-live-stock]] | //h3[.//*[@data-live-name] and .//*[@data-live-stock]]');
+            $this->assertGreaterThan(0, $headings->length);
+            $headingTexts = [];
+            foreach ($headings as $heading) {
+                $this->assertSame(0, $xpath->query('.//*[@data-live-name]//*[@data-live-stock]', $heading)->length);
+                $headingTexts[] = $heading->textContent;
+            }
+            $this->assertStringContainsString('(Còn 89)', implode(' ', $headingTexts));
+        }
+        $this->assertStringContainsString('(Hết hàng)', implode(' ', $headingTexts));
+    }
 }

@@ -11,11 +11,15 @@ class SearchController extends Controller
     public function index(Request $request)
     {
         $keyword = $request->input('keyword');
-        if (!$keyword) {
+        if ($keyword === null || (is_string($keyword) && trim($keyword) === '')) {
             return redirect()->back()->with('error', 'Vui lòng nhập từ khóa tìm kiếm.');
         }
 
-        $originalKeyword = trim($keyword);
+        $validated = $request->validate(['keyword' => ['required', 'string', 'max:255']], [
+            'keyword.string' => 'Từ khóa tìm kiếm phải là chuỗi ký tự.',
+            'keyword.max' => 'Từ khóa tìm kiếm không được vượt quá 255 ký tự.',
+        ]);
+        $originalKeyword = trim($validated['keyword']);
 
         // Loại bỏ các từ dư thừa (stop words) phổ biến trong câu hỏi tiếng Việt
         $stopWords = [

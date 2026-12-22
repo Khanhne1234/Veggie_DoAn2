@@ -101,7 +101,7 @@
                         </label>
                         <div
                             class="col-md-6 col-sm-6 ">
-                            <input type="text"
+                            <input type="number" min="0" step="1" max="2147483647"
                                 id="product-stock"
                                 name="stock"
                                 required

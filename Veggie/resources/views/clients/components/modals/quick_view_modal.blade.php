@@ -25,11 +25,10 @@
                                             'product' => $product,
                                         ])
                                         </div>
-                                        <h3 data-live-name>{{ $product->name }}</h3>
+                                        <h3><span data-live-name>{{ $product->name }}</span> <span class="product-stock-inline">(<span data-live-stock aria-live="polite">{{ $product->status === 'in_stock' && $product->stock > 0 ? 'Còn '.$product->stock : 'Hết hàng' }}</span>)</span></h3>
                                         <div class="product-price">
                                             <span data-live-price>{{ number_format($product->price, 0, ',', '.') }} VNĐ</span>
                                         </div>
-                                        <p data-live-stock aria-live="polite">{{ $product->status === 'in_stock' && $product->stock > 0 ? 'Còn '.$product->stock : 'Hết hàng' }}</p>
                                         <div class="modal-product-meta ltn__product-details-menu-1">
                                             <ul>
                                                 <li>

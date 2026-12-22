@@ -117,7 +117,7 @@
     @endif
     <!-- Custom Theme Scripts -->
     <script src="{{ asset('assets/admin/build/js/custom.js') }}"></script>
-    <script src="{{ asset('assets/admin/js/custom.js') }}"></script>
+    <script src="{{ asset('assets/admin/js/custom.js') }}?v={{ filemtime(public_path('assets/admin/js/custom.js')) }}"></script>
     <script src="{{ asset('assets/admin/js/live-lists.js') }}?v={{ filemtime(public_path('assets/admin/js/live-lists.js')) }}" defer></script>
     @if (request()->routeIs('admin.orders.index', 'admin.order_detail'))
         <script src="{{ asset('assets/admin/js/live-orders.js') }}?v={{ filemtime(public_path('assets/admin/js/live-orders.js')) }}" defer></script>
