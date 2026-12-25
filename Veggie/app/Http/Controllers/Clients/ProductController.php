@@ -20,7 +20,7 @@ class ProductController extends Controller
             'ids.*' => 'required|integer|min:1',
         ]);
 
-        $products = Product::whereIn('id', array_unique($validated['ids']))
+        $products = Product::with('firstImage')->whereIn('id', array_unique($validated['ids']))
             ->get(['id', 'name', 'price', 'stock', 'status'])
             ->map(fn ($product) => [
                 'id' => $product->id,
@@ -28,9 +28,34 @@ class ProductController extends Controller
                 'price' => (float) $product->price,
                 'stock' => max(0, (int) $product->stock),
                 'available' => $product->status === 'in_stock' && $product->stock > 0,
+                'image_url' => $product->image_url,
             ]);
 
-        return response()->json(['products' => $products])->header('Cache-Control', 'no-store, private');
+        $data = ['products' => $products];
+        $reviewProductId = $request->integer('review_product');
+        if ($reviewProductId && in_array($reviewProductId, array_map('intval', $validated['ids']), true)) {
+            $product = Product::with('category', 'images', 'reviews.user')->find($reviewProductId);
+            if ($product) {
+                $hasReviewed = Auth::check() && $product->reviews->contains('user_id', Auth::id());
+                $hasPurchased = Auth::check() && Review::hasCompletedPurchase(Auth::id(), $product->id);
+                $state = !Auth::check() ? 'guest' : ($hasReviewed ? 'reviewed' : ($hasPurchased ? 'allowed' : 'waiting'));
+                $data['review'] = [
+                    'id' => $product->id,
+                    'rating' => view('clients.components.include.rating', compact('product'))->render(),
+                    'list' => view('clients.components.include.review-list', compact('product'))->render(),
+                    'state' => $state,
+                    'form' => view('clients.components.include.review-form', compact('product', 'hasPurchased', 'hasReviewed'))->render(),
+                ];
+                $data['detail'] = [
+                    'description' => $product->description,
+                    'category' => $product->category?->name ?? '',
+                    'unit' => trim($product->unit ?? '') ?: 'sản phẩm',
+                    'images' => $product->images->map(fn ($image) => asset('storage/'.$image->image))->values(),
+                ];
+            }
+        }
+
+        return response()->json($data)->header('Cache-Control', 'no-store, private');
     }
 
     public function index()

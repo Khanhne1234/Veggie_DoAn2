@@ -27,6 +27,7 @@ Route::prefix('admin')->group(function () {
 
     Route::middleware(['auth.custom', DefaultAdminData::class])->group(function () {
         Route::get('/live/navigation', [LiveFragmentsController::class, 'navigation'])->name('admin.live.navigation');
+        Route::get('/live/dashboard', [LiveFragmentsController::class, 'dashboard'])->middleware(PreservePollingFlash::class)->name('admin.live.dashboard');
         Route::middleware('check.permission:manage_discounts')->group(function () {
             Route::get('/live/discounts', [LiveFragmentsController::class, 'discounts'])->name('admin.live.discounts');
             Route::get('/discounts', [DiscountCodeController::class, 'index'])->name('admin.discounts.index');

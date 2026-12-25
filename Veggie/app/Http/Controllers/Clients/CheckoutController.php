@@ -61,6 +61,15 @@ class CheckoutController extends Controller
         return $this->stockResponse($this->inventoryIssues($cartItems));
     }
 
+    public function availableDiscounts()
+    {
+        $availableDiscounts = DiscountCode::available()->orderBy('ends_at')->get();
+
+        return response()->json([
+            'html' => view('clients.components.include.checkout-discount-offers', compact('availableDiscounts'))->render(),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     public function quote(Request $request)
     {
         $request->validate(['discount_code' => ['nullable', 'string', 'max:50']]);

@@ -29,6 +29,7 @@ class ContactReplyTest extends TestCase
         $permission = Permission::firstOrCreate(['name' => 'manage_contacts']);
         $role->permissions()->attach($permission);
         $this->actingAs($admin->fresh(), 'admin');
+        $this->get(route('admin.contacts.index'))->assertOk()->assertSee('data-live-contact-replied', false);
         $this->getJson(route('admin.contacts.live'))->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')
             ->assertJsonPath('contacts.0.id', $contact->id)

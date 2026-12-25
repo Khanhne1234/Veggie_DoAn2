@@ -13,6 +13,11 @@ document.addEventListener('DOMContentLoaded', function () {
                 if (window.jQuery) window.jQuery(input).data('name', product.name);
             });
         }
+        if (product && typeof product.image_url === 'string') {
+            root.querySelectorAll('.product-img img, .top-rated-product-img img, .modal-product-img img').forEach(function (image) {
+                if (image.getAttribute('src') !== product.image_url) image.src = product.image_url;
+            });
+        }
         root.querySelectorAll('[data-live-price]').forEach(function (price) {
             if (!product) return;
             const oldPrice = Number(price.textContent.replace(/[^0-9]/g, ''));
@@ -49,6 +54,10 @@ document.addEventListener('DOMContentLoaded', function () {
                 const group = ids.slice(offset, offset + 100);
                 const url = new URL(endpoint, location.origin);
                 group.forEach(id => url.searchParams.append('ids[]', id));
+                const detail = document.querySelector('[data-live-review-product]');
+                if (detail && group.includes(detail.dataset.liveReviewProduct)) {
+                    url.searchParams.set('review_product', detail.dataset.liveReviewProduct);
+                }
                 const controller = new AbortController();
                 const timeout = setTimeout(() => controller.abort(), 8000);
                 try {
@@ -60,6 +69,50 @@ document.addEventListener('DOMContentLoaded', function () {
                     document.querySelectorAll('[data-live-product]').forEach(function (root) {
                         if (group.includes(root.dataset.liveProduct)) render(products.get(root.dataset.liveProduct), root);
                     });
+                    if (data.review && detail && String(data.review.id) === detail.dataset.liveReviewProduct) {
+                        document.querySelectorAll('[data-live-review-rating]').forEach(function (rating) {
+                            if (rating.innerHTML !== data.review.rating) rating.innerHTML = data.review.rating;
+                        });
+                        const list = document.querySelector('[data-live-review-list]');
+                        if (list && list.innerHTML !== data.review.list) list.innerHTML = data.review.list;
+                        const form = document.querySelector('[data-live-review-form]');
+                        if (form && form.dataset.state !== data.review.state) {
+                            form.innerHTML = data.review.form;
+                            form.dataset.state = data.review.state;
+                        }
+                    }
+                    if (data.detail && detail) {
+                        const description = document.querySelector('[data-live-detail-description]');
+                        const category = document.querySelector('[data-live-detail-category]');
+                        if (description) description.textContent = data.detail.description || '';
+                        if (category) category.textContent = data.detail.category || '';
+                        detail.querySelectorAll('.cart-plus-minus-box').forEach(function (input) {
+                            input.dataset.unit = data.detail.unit;
+                            if (window.jQuery) window.jQuery(input).data('unit', data.detail.unit);
+                        });
+                        const gallery = document.querySelector('[data-live-detail-images]');
+                        const images = Array.isArray(data.detail.images) && data.detail.images.length
+                            ? data.detail.images : [gallery?.dataset.defaultImage].filter(Boolean);
+                        if (gallery && !gallery.contains(document.activeElement)
+                            && !document.querySelector('#lightcase-case[style*="display: block"]')
+                            && JSON.stringify(Array.from(gallery.querySelectorAll('img'), img => img.getAttribute('src'))) !== JSON.stringify(images)) {
+                            const nodes = images.map(function (src) {
+                                const img = document.createElement('img');
+                                img.src = src;
+                                img.alt = detail.querySelector('[data-live-name]')?.textContent || '';
+                                if (src === gallery.dataset.defaultImage) return img;
+                                const link = document.createElement('a');
+                                link.href = src;
+                                link.dataset.rel = 'lightcase:myCollection';
+                                link.appendChild(img);
+                                return link;
+                            });
+                            gallery.replaceChildren(...nodes);
+                            if (window.jQuery && window.jQuery.fn.lightcase) {
+                                window.jQuery(gallery).find('a[data-rel^=lightcase]').lightcase({ transition: 'elastic', swipe: true });
+                            }
+                        }
+                    }
                 } finally {
                     clearTimeout(timeout);
                 }

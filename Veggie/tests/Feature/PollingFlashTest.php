@@ -30,6 +30,11 @@ class PollingFlashTest extends TestCase
         $this->getJson(route('cart.mini'))->assertOk()->assertSessionHas('toastr.message', 'Customer notice');
         $this->getJson(route('products.live', ['ids' => [1]]))->assertOk()->assertSessionHas('toastr.message', 'Customer notice');
         $this->getJson(route('products.live'))->assertUnprocessable()->assertSessionHas('toastr.message', 'Customer notice');
+        $this->get(route('products.live-list'))->assertOk()->assertSessionHas('toastr.message', 'Customer notice');
+        $this->getJson(route('products.filter-live'))->assertOk()->assertSessionHas('toastr.message', 'Customer notice');
+        $this->getJson(route('products.categories-live'))->assertOk()->assertSessionHas('toastr.message', 'Customer notice');
+        $this->get(route('search.live', ['keyword' => 'test']))->assertOk()->assertSessionHas('toastr.message', 'Customer notice');
+        $this->getJson(route('checkout.discount-offers'))->assertOk()->assertSessionHas('toastr.message', 'Customer notice');
         $this->getJson(route('account.orders.statuses'))->assertOk()->assertSessionHas('toastr.message', 'Customer notice');
         $this->getJson(route('orders.status', $order->id))->assertOk()->assertSessionHas('toastr.message', 'Customer notice');
         $this->get(route('account'))->assertOk()->assertSee('Customer notice');

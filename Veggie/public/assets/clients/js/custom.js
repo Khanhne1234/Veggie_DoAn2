@@ -321,59 +321,91 @@ $(document).ready(function () {
     /**********************************
      * *PAGE PRODUCT
      * **************************/
-    // Pagination click event
-    let currentPage = 1;
+    // Pagination and background refresh share the current filter state.
+    const isProductListing = window.location.pathname.replace(/\/+$/, '') === '/products';
+    let currentPage = Number(new URLSearchParams(window.location.search).get('page')) || 1;
+    let filteredProducts = false;
+    let productRequest = null;
+    let productRequestSequence = 0;
+    let lastProductResult = null;
+    function productGridBusy() {
+        const grid = document.getElementById('liton_product_grid');
+        return !grid || document.hidden || !!document.querySelector('.modal.show')
+            || grid.contains(document.activeElement) || $(grid).is(':hover');
+    }
     $(document).on("click", ".pagination-link", function (e) {
+        if (!isProductListing) return;
         e.preventDefault();
         let pageUrl = $(this).attr("href");
-        let page = pageUrl.split("page=")[1]; // Lấy số trang từ URL
-        currentPage = page;
+        currentPage = Number(new URL(pageUrl, window.location.href).searchParams.get('page')) || 1;
         fetchProducts();
     });
-    //Product loading function(combining filters and pagination)
-    function fetchProducts() {
+    function fetchProducts(background = false) {
+        if (!isProductListing || !$('#liton_product_grid').length || (background && (productRequest || productGridBusy()))) return;
+        if (!background) filteredProducts = true;
+        const requestId = ++productRequestSequence;
+        if (productRequest) productRequest.abort();
         let category_id = $(".category-filter.active").data("id") || "";
         let min_price = $(".slider-range").slider("values", 0);
         let max_price = $(".slider-range").slider("values", 1);
         let sort_by = $("#sort-by").val();
-        $.ajaxSetup({
-            Headers: {
-                "X-CSRF-TOKEN": $('meta[name="csrf-token"]').attr("content"),
-            },
-        });
-        $.ajax({
-            url: "/products/filter?page=" + currentPage,
+        const initialListing = background && !filteredProducts;
+        productRequest = $.ajax({
+            url: initialListing ? '/products/live-list' : (background ? '/products/filter-live' : '/products/filter'),
             type: "GET",
-            data: {
+            cache: false,
+            data: initialListing ? { page: currentPage, category_id: category_id } : {
+                page: currentPage,
                 category_id: category_id,
                 min_price: min_price,
                 max_price: max_price,
                 sort_by: sort_by,
             },
             beforeSend: function () {
+                if (background) return;
                 $("#loading-spinner").show();
                 $("#liton_product_grid").hide();
             },
             success: function (response) {
+                if (requestId !== productRequestSequence || (background && productGridBusy())) return;
+                if (initialListing) {
+                    const page = new DOMParser().parseFromString(response, 'text/html');
+                    const grid = page.querySelector('#liton_product_grid');
+                    const pagination = page.querySelector('.ltn__pagination');
+                    if (!grid || !pagination) return;
+                    response = { products: grid.innerHTML, pagination: pagination.innerHTML };
+                }
+                if (typeof response.products !== 'string' || typeof response.pagination !== 'string') return;
+                const result = JSON.stringify(response);
+                if (background && result === lastProductResult) return;
                 $("#liton_product_grid").html(response.products);
                 $(".ltn__pagination").html(response.pagination);
+                $('[data-live-price-notice]').prop('hidden', true);
+                lastProductResult = result;
             },
             complete: function () {
+                if (requestId !== productRequestSequence) return;
+                productRequest = null;
+                if (background) return;
                 $("#loading-spinner").hide();
                 $("#liton_product_grid").show();
             },
             error: function (xhr, status, error) {
+                if (background || status === 'abort') return;
                 alert("Lỗi khi tải sản phẩm: " + error);
             },
         });
     }
-    $(".category-filter").click(function () {
+    $(document).on("click", ".category-filter", function (event) {
+        if (!isProductListing) return;
+        event.preventDefault();
         $(".category-filter").removeClass("active");
         $(this).addClass("active");
         currentPage = 1; // Reset về trang đầu khi thay đổi bộ lọc
         fetchProducts();
     });
     $("#sort-by").change(function () {
+        currentPage = 1;
         fetchProducts();
     });
     function formatVnd(value) {
@@ -404,6 +436,10 @@ $(document).ready(function () {
         formatVnd($(".slider-range").slider("values", 1)) +
         " VNĐ",
     );
+    if (isProductListing && $('#liton_product_grid').length) {
+        window.setInterval(() => fetchProducts(true), 5000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) fetchProducts(true); });
+    }
 
     /**********************************
      * *PAGE DETAIL PRODUCT
@@ -886,17 +922,14 @@ $(document).ready(function () {
         let selectedRating = 0;
 
         //Handle hover on star rating
-        $(".rating-star").hover(
-            function () {
-                let value = $(this).data("value");
-                highlightStars(value);
-            },
-            function () {
-                highlightStars(selectedRating);
-            },
-        );
+        $(document).on("mouseenter", ".rating-star", function () {
+            highlightStars($(this).data("value"));
+        });
+        $(document).on("mouseleave", ".rating-star", function () {
+            highlightStars(selectedRating);
+        });
         //Handle click on star rating
-        $(".rating-star").click(function (e) {
+        $(document).on("click", ".rating-star", function (e) {
             e.preventDefault();
             selectedRating = $(this).data("value");
             $("#rating-value").val(selectedRating);
@@ -915,7 +948,7 @@ $(document).ready(function () {
         }
 
         //Hanle submit rating with AJAX
-        $("#review-form").submit(function (e) {
+        $(document).on("submit", "#review-form", function (e) {
             e.preventDefault();
 
             let productId = $(this).data("product-id");

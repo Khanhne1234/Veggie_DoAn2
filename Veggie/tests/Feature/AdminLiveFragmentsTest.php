@@ -61,6 +61,26 @@ class AdminLiveFragmentsTest extends TestCase
         $this->getJson(route('admin.live.orders', ['ids' => [1]]))->assertForbidden();
     }
 
+    public function test_dashboard_fragment_updates_after_a_new_order_and_keeps_revenue_period(): void
+    {
+        $this->getJson(route('admin.live.dashboard'))->assertRedirect();
+        $this->actingAs($this->adminWithPermissions([]), 'admin');
+        $before = $this->getJson(route('admin.live.dashboard', ['revenue_period' => 'day']))->assertOk();
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $order = \App\Models\Order::create(['user_id' => $customer->id, 'shipping_address_id' => $address->id,
+            'total_price' => 10000, 'status' => 'pending']);
+        $after = $this->getJson(route('admin.live.dashboard', ['revenue_period' => 'day']))->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
+        $this->assertStringNotContainsString('#DH'.$order->id, $before->json('content'));
+        $this->assertStringContainsString('#DH'.$order->id, $after->json('content'));
+        $this->assertStringContainsString('<option value="day" selected>', $after->json('content'));
+        $this->assertStringContainsString('data-admin-live-region="dashboard"', $after->json('content'));
+        $order->update(['status' => 'cancelled']);
+        $cancelled = $this->getJson(route('admin.live.dashboard', ['revenue_period' => 'day']))->assertOk();
+        $this->assertStringContainsString('Đã hủy', $cancelled->json('content'));
+    }
+
     public function test_orders_fragment_only_contains_requested_orders_and_limits_ids(): void
     {
         $this->actingAs($this->adminWithPermissions(['manage_orders']), 'admin');

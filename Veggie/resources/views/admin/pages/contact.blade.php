@@ -70,6 +70,7 @@
                                         </div>
                                         <div class="view-mail">
                                             <p></p>
+                                            <p class="text-warning" data-live-contact-replied hidden role="status">Liên hệ này đã được phản hồi. Nội dung đang soạn vẫn được giữ lại.</p>
                                             <div class="btn-group">
                                                 <button id="compose" class="btn btn-sm btn-primary" type="button"><i
                                                         class="fa fa-reply"></i> Trả lời</button>
@@ -95,6 +96,7 @@
         </div>
 
         <div class="compose-body">
+            <p class="text-warning" data-live-contact-replied hidden role="status">Liên hệ này đã được phản hồi. Nội dung đang soạn vẫn được giữ lại.</p>
             <textarea id="editor-contact" name="reply_message" style="min-height: 150px; width: 100%;"></textarea>
         </div>
 

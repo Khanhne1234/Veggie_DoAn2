@@ -16,6 +16,30 @@ class CheckoutQuoteTest extends TestCase
 {
     use RefreshDatabase, BuildsInventoryFixtures;
 
+    public function test_checkout_discount_offers_update_as_availability_changes(): void
+    {
+        $this->getJson('/checkout/discount-offers')->assertRedirect();
+        $this->travelTo(Carbon::parse('2026-12-22 09:51:00', 'UTC'));
+        $customer = $this->createInventoryCustomer();
+        $this->actingAs($customer);
+
+        $response = $this->getJson('/checkout/discount-offers')->assertOk();
+        $this->assertStringContainsString('chưa có mã', $response->json('html'));
+
+        $discount = DiscountCode::create([
+            'code' => 'LIVE20', 'type' => 'percent', 'value' => 20, 'usage_limit' => 5,
+            'starts_at' => '2026-12-22 16:49:00', 'ends_at' => '2026-12-24 16:49:00',
+            'active' => true, 'created_by' => $customer->id,
+        ]);
+        $response = $this->getJson('/checkout/discount-offers')->assertOk();
+        $this->assertStringContainsString('LIVE20', $response->json('html'));
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+
+        $discount->update(['active' => false]);
+        $response = $this->getJson('/checkout/discount-offers')->assertOk();
+        $this->assertStringNotContainsString('LIVE20', $response->json('html'));
+    }
+
     public function test_vietnam_wall_time_is_consistent_between_available_codes_and_quotes(): void
     {
         // 09:51 UTC is 16:51 in Vietnam. Existing form values are local wall times.

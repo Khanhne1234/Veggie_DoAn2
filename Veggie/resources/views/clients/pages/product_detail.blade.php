@@ -15,7 +15,7 @@
                             <div class="col-md-6">
                                 <div class="ltn__shop-details-img-gallery">
                                     <div class="ltn__shop-details-large-img">
-                                        <div class="single-large-img">
+                                        <div class="single-large-img" data-live-detail-images data-default-image="{{ asset('storage/uploads/products/default_product.webp') }}">
                                             @forelse ($product->images as $image)
                                                 <a href="{{ asset('storage/' . $image->image) }}"
                                                     data-rel="lightcase:myCollection">
@@ -31,8 +31,8 @@
                                 </div>
                             </div>
                             <div class="col-md-6">
-                                <div class="modal-product-info shop-details-info pl-0" data-live-product="{{ $product->id }}">
-                                    <div class="product-ratting">
+                                <div class="modal-product-info shop-details-info pl-0" data-live-product="{{ $product->id }}" data-live-review-product="{{ $product->id }}">
+                                    <div class="product-ratting" data-live-review-rating>
                                         @include('clients.components.include.rating', [
                                             'product' => $product,
                                         ])
@@ -46,7 +46,7 @@
                                             <li>
                                                 <strong>Categories:</strong>
                                                 <span>
-                                                    <a href="javascript:void(0)">{{ $product->category->name }}</a>
+                                                    <a href="javascript:void(0)" data-live-detail-category>{{ $product->category->name }}</a>
                                                 </span>
                                             </li>
                                         </ul>
@@ -119,71 +119,28 @@
                             <div class="tab-pane fade active show" id="liton_tab_details_description">
                                 <div class="ltn__shop-details-tab-content-inner">
                                     <h4 class="title-2">Mô tả sản phẩm</h4>
-                                    <p>{{ $product->description }}</p>
+                                    <p data-live-detail-description>{{ $product->description }}</p>
                                 </div>
                             </div>
                             <div class="tab-pane fade" id="liton_tab_details_reviews">
                                 <div class="ltn__shop-details-tab-content-inner">
                                     <h4 class="title-2">Đánh giá khách hàng</h4>
-                                    <div class="product-ratting">
-                                        <ul>
-                                            @for ($i = 1; $i <= 5; $i++)
-                                                @if ($i <= floor($averageRating))
-                                                    <li><a href="javascript:void(0)"><i class="fas fa-star"></i></a></li>
-                                                @elseif ($i == ceil($averageRating) && $averageRating - floor($averageRating) >= 0.5)
-                                                    <li><a href="javascript:void(0)"><i
-                                                                class="fas fa-star-half-alt"></i></a></li>
-                                                @else
-                                                    <li><a href="javascript:void(0)"><i class="far fa-star"></i></a></li>
-                                                @endif
-                                            @endfor
-                                            <li class="review-total"> <a href="javascript:void(0)"> (
-                                                    {{ $product->reviews->count() }} Đánh giá )</a></li>
-                                        </ul>
+                                    <div class="product-ratting" data-live-review-rating>
+                                        @include('clients.components.include.rating', ['product' => $product])
                                     </div>
                                     <hr>
                                     <!-- comment-area -->
                                     <div class="ltn__comment-area mb-30">
-                                        <div class="ltn__comment-inner">
+                                        <div class="ltn__comment-inner" data-live-review-list>
                                             @include('clients.components.include.review-list', [
                                                 'product' => $product,
                                             ])
                                         </div>
                                     </div>
                                     <!-- comment-reply -->
-                                    @if (Auth::check() && $hasPurchased && !$hasReviewed)
-                                        <div class="ltn__comment-reply-area ltn__form-box mb-30">
-                                            <form id="review-form" data-product-id="{{ $product->id }}">
-                                                <h4 class="title-2">Thêm đánh giá</h4>
-                                                <div class="mb-30">
-                                                    <div class="add-a-review">
-                                                        <h6>Số sao :</h6>
-                                                        <div class="product-ratting">
-                                                            <ul>
-                                                                @for ($i = 1; $i <= 5; $i++)
-                                                                    <li><a href="javascript:void(0)" class="rating-star"
-                                                                            data-value="{{ $i }}"><i
-                                                                                class="far fa-star"></i></a></li>
-                                                                @endfor
-                                                            </ul>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                                <input type="hidden" name="rating" id="rating-value" value="0">
-                                                <div class="input-item input-item-textarea ltn__custom-icon">
-                                                    <textarea placeholder="Nhập đánh giá của bạn (tối đa 255 ký tự)..." id="review-content" maxlength="255" required></textarea>
-                                                </div>
-                                                <div class="btn-wrapper">
-                                                    <button class="btn theme-btn-1 btn-effect-1 text-uppercase"
-                                                        type="submit">Gửi</button>
-                                                </div>
-                                            </form>
-                                        </div>
-                                    @elseif (Auth::check() && $hasReviewed)
-                                        <p>Bạn đã đánh giá sản phẩm này.</p>
-                                    @elseif (Auth::check())
-                                        <p>Bạn có thể đánh giá sau khi xác nhận đã nhận sản phẩm trong đơn hàng.</p>
-                                    @endif
+                                    <div data-live-review-form data-state="{{ !Auth::check() ? 'guest' : ($hasReviewed ? 'reviewed' : ($hasPurchased ? 'allowed' : 'waiting')) }}">
+                                        @include('clients.components.include.review-form')
+                                    </div>
                                 </div>
                             </div>
                         </div>

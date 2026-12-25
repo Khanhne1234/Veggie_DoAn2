@@ -2,6 +2,8 @@
     'use strict';
 
     var colors = ['#16a34a', '#3b82f6', '#f59e0b', '#8b5cf6', '#ef4444'];
+    var revenueChart = null;
+    var categoryChart = null;
 
     function parseData(element, attribute) {
         try {
@@ -30,7 +32,7 @@
         var labels = parseData(canvas, 'data-labels').map(formatMonth);
         var values = parseData(canvas, 'data-values').map(Number);
 
-        new Chart(canvas.getContext('2d'), {
+        revenueChart = new Chart(canvas.getContext('2d'), {
             type: 'bar',
             data: {
                 labels: labels,
@@ -88,7 +90,7 @@
             return;
         }
 
-        new Chart(canvas.getContext('2d'), {
+        categoryChart = new Chart(canvas.getContext('2d'), {
             type: 'doughnut',
             data: {
                 labels: parseData(canvas, 'data-labels'),
@@ -122,6 +124,14 @@
         initRevenueChart();
         initCategoryChart();
     }
+
+    window.addEventListener('admin-dashboard-before-refresh', function () {
+        if (revenueChart) revenueChart.destroy();
+        if (categoryChart) categoryChart.destroy();
+        revenueChart = null;
+        categoryChart = null;
+    });
+    window.addEventListener('admin-dashboard-refreshed', initDashboard);
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initDashboard);

@@ -14,7 +14,7 @@
     @endphp
 
     <div class="right_col dashboard-page" role="main">
-        <div class="dashboard-shell">
+        <div class="dashboard-shell" data-admin-live-region="dashboard">
             <header class="dashboard-heading">
                 <div>
                     <span class="dashboard-eyebrow">Bảng điều khiển</span>
@@ -282,7 +282,7 @@
                                         <td>
                                             @if ($order->status === 'pending')
                                                 <span class="status-badge status-badge--warning">Chờ xử lý</span>
-                                            @elseif ($order->status === 'canceled')
+                                            @elseif (in_array($order->status, ['canceled', 'cancelled'], true))
                                                 <span class="status-badge status-badge--danger">Đã hủy</span>
                                             @elseif ($order->status === 'processing')
                                                 <span class="status-badge status-badge--info">Đang giao</span>
@@ -317,5 +317,5 @@
 @endsection
 
 @push('scripts')
-    <script src="{{ asset('assets/admin/js/dashboard.js') }}"></script>
+    <script src="{{ asset('assets/admin/js/dashboard.js') }}?v={{ filemtime(public_path('assets/admin/js/dashboard.js')) }}"></script>
 @endpush

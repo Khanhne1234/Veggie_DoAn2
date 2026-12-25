@@ -50,7 +50,7 @@
                         <!-- Category Widget -->
                         <div class="widget ltn__menu-widget">
                             <h4 class="ltn__widget-title ltn__widget-title-border">Danh mục sản phẩm</h4>
-                            <ul>
+                            <ul data-categories-live-url="{{ route('products.categories-live') }}" aria-live="polite">
                                 @foreach ($categories as $category)
                                     <li>
                                         <a href="javascript:void(0)" class="category-filter {{ request('category_id') == $category->id ? 'active' : '' }}"
@@ -123,3 +123,7 @@
     <!-- PRODUCT DETAILS AREA END -->
 
 @endsection
+
+@push('scripts')
+<script src="{{ asset('assets/clients/js/product-categories-live.js') }}?v={{ filemtime(public_path('assets/clients/js/product-categories-live.js')) }}"></script>
+@endpush

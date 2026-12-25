@@ -78,6 +78,7 @@ Route::middleware(RedirectIfNotAuthenticated::class)->group(function () {
         Route::delete('/addresses/{id}', [AccountController::class, 'deleteAddress'])->name('account.address.delete');
     });
     Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout');
+    Route::get('/checkout/discount-offers', [CheckoutController::class, 'availableDiscounts'])->middleware(PreservePollingFlash::class)->name('checkout.discount-offers');
     Route::post('/checkout/validate-stock', [CheckoutController::class, 'validateStock'])->name('checkout.validate-stock');
     Route::post('/checkout/quote', [CheckoutController::class, 'quote'])->name('checkout.quote');
     Route::get('/checkout/get-address', [CheckoutController::class, 'getAddress'])->name('checkout.get-address');
@@ -105,6 +106,12 @@ Route::middleware(RedirectIfNotAuthenticated::class)->group(function () {
 
 Route::get('/products', [ProductController::class, 'index'])->name('products.index');
 Route::get('/products/live', [ProductController::class, 'live'])->middleware(PreservePollingFlash::class)->name('products.live');
+Route::get('/products/live-list', [ProductController::class, 'index'])->middleware(PreservePollingFlash::class)->name('products.live-list');
+Route::get('/products/filter-live', [ProductController::class, 'filter'])->middleware(PreservePollingFlash::class)->name('products.filter-live');
+Route::get('/products/categories-live', function () {
+    return response()->json(['categories' => \App\Models\Category::orderBy('id')->get(['id', 'name'])])
+        ->header('Cache-Control', 'private, no-store');
+})->middleware(PreservePollingFlash::class)->name('products.categories-live');
 Route::get('/products/filter', [ProductController::class, 'filter'])->name('products.filter');
 //Detail product
 Route::get('/product/{slug}', [ProductController::class, 'detail'])->name('product.detail');
@@ -127,6 +134,7 @@ Route::post('/contact', [ContactController::class, 'sendContact'])->name('contac
 
 //Search
 Route::get('/search', [SearchController::class, 'index'])->name('search');
+Route::get('/search/live', [SearchController::class, 'index'])->middleware(PreservePollingFlash::class)->name('search.live');
 
 //Chat AI
 Route::get('/chat/history', [ChatController::class, 'getHistory'])

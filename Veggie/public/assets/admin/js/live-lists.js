@@ -4,6 +4,7 @@ $(function () {
     if (!endpoint) return;
     let checking = false;
     let submittingUntil = 0;
+    let dashboardContent = null;
 
     document.addEventListener('submit', () => { submittingUntil = Date.now() + 10000; }, true);
     document.addEventListener('input', markCategoryDirty, true);
@@ -50,6 +51,15 @@ $(function () {
         const fresh = parsed.querySelector('[data-admin-live-region]');
         if (!current || !fresh || hasActiveEditor(current)) return;
         rewritePagination(fresh);
+        if (current.dataset.adminLiveRegion === 'dashboard') {
+            const content = fresh.innerHTML;
+            if (dashboardContent === content) return;
+            dashboardContent = content;
+            window.dispatchEvent(new Event('admin-dashboard-before-refresh'));
+            current.replaceChildren(...Array.from(fresh.childNodes, node => document.importNode(node, true)));
+            window.dispatchEvent(new Event('admin-dashboard-refreshed'));
+            return;
+        }
         if (current.innerHTML !== fresh.innerHTML) {
             current.replaceChildren(...Array.from(fresh.childNodes, node => document.importNode(node, true)));
         }

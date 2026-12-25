@@ -3,7 +3,7 @@
     const address = document.getElementById('list_address');
     const code = document.getElementById('discount-code');
     const submittedCode = document.getElementById('submitted-discount-code');
-    const discountOffers = document.getElementById('discount-offers');
+    const offersContainer = document.getElementById('discount-offers-container');
     const message = document.getElementById('quote-message');
     const legacyNotice = document.getElementById('legacy-address-notice');
     const legacyLink = document.getElementById('legacy-address-review');
@@ -103,13 +103,53 @@
         document.querySelector('.totalPrice_Checkout').textContent = '—';
         message.textContent = 'Nhấn Áp dụng để cập nhật tổng tiền.';
     });
-    discountOffers?.querySelectorAll('[data-discount-code]').forEach(offer => {
-        offer.addEventListener('click', () => {
-            code.value = offer.dataset.discountCode;
-            discountOffers.open = false;
-            quote();
-        });
+    offersContainer?.addEventListener('click', event => {
+        const offer = event.target.closest('[data-discount-code]');
+        if (!offer || !offersContainer.contains(offer)) return;
+        code.value = offer.dataset.discountCode;
+        const details = offersContainer.querySelector('#discount-offers');
+        if (details) details.open = false;
+        quote();
     });
+    let offersPending = false;
+    let offersHtml = null;
+    async function refreshOffers() {
+        if (!offersContainer?.dataset.liveUrl || offersPending || document.hidden) return;
+        offersPending = true;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 8000);
+        try {
+            const response = await fetch(offersContainer.dataset.liveUrl, {
+                headers: { Accept: 'application/json' }, cache: 'no-store', signal: controller.signal,
+            });
+            if (!response.ok || response.redirected || !(response.headers.get('content-type') || '').includes('application/json')) return;
+            const data = await response.json();
+            if (typeof data.html !== 'string' || data.html === offersHtml) return;
+
+            const previousOffers = Array.from(offersContainer.querySelectorAll('[data-discount-code]'));
+            const applied = submittedCode.value.trim().toUpperCase();
+            const hadApplied = applied && previousOffers.some(offer => offer.dataset.discountCode.toUpperCase() === applied);
+            const wasOpen = offersContainer.querySelector('#discount-offers')?.open;
+            const focusedCode = document.activeElement?.closest('[data-discount-code]')?.dataset.discountCode;
+            offersContainer.innerHTML = data.html;
+            offersHtml = data.html;
+            const details = offersContainer.querySelector('#discount-offers');
+            if (details) details.open = !!wasOpen;
+            const nextOffers = Array.from(offersContainer.querySelectorAll('[data-discount-code]'));
+            if (focusedCode) nextOffers.find(offer => offer.dataset.discountCode === focusedCode)?.focus({ preventScroll: true });
+            if (hadApplied && !nextOffers.some(offer => offer.dataset.discountCode.toUpperCase() === applied)
+                && code.value.trim().toUpperCase() === applied && window.checkoutQuoteReady) quote();
+        } catch (_) {
+            // Keep the last list on connection failure and retry later.
+        } finally {
+            clearTimeout(timeout);
+            offersPending = false;
+        }
+    }
+    if (offersContainer) {
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOffers(); });
+        window.setInterval(refreshOffers, 5000);
+    }
     document.querySelector('.ltn__checkout-payment-method form').addEventListener('submit', event => {
         if (!window.checkoutQuoteReady) { event.preventDefault(); message.textContent = 'Vui lòng cập nhật tổng tiền trước khi đặt hàng.'; }
     });

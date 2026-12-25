@@ -508,9 +508,14 @@ $(document).ready(function () {
         let contactId = $(this).data("id");
         let contactIsReplied = $(this).data("is_replied");
 
+        $(".mail_view").attr("data-selected-contact-id", contactId);
+        $("[data-live-contact-replied]").prop('hidden', contactIsReplied == 0);
+        $(".send-reply-contact").attr('data-contact-replied', contactIsReplied != 0 ? '1' : '0').prop('disabled', contactIsReplied != 0);
+        $("#compose").prop('hidden', contactIsReplied != 0);
+
         $(".mail_view .inbox-body .sender-info strong").text(contacName);
         $(".mail_view .inbox-body .sender-info span").text("<" + contactEmail + ">");
-        $(".mail_view .view-mail p").text(contactMessage);
+        $(".mail_view .view-mail > p:first").text(contactMessage);
 
         $(".mail_view").show();
         if (contactIsReplied != 0) {
@@ -526,6 +531,10 @@ $(document).ready(function () {
         e.preventDefault();
         let button = $(this);
         if (contactReplySending) {
+            return;
+        }
+        if (button.attr('data-contact-replied') === '1') {
+            toastr.info('Liên hệ này đã được phản hồi. Nội dung đang soạn vẫn được giữ lại.');
             return;
         }
         let contactId = button.attr("data-id");
@@ -582,7 +591,7 @@ $(document).ready(function () {
             },
             complete: function () {
                 contactReplySending = false;
-                button.prop('disabled', false).removeAttr('aria-busy').text('Gửi');
+                button.prop('disabled', button.attr('data-contact-replied') === '1').removeAttr('aria-busy').text('Gửi');
             }
         });
     });

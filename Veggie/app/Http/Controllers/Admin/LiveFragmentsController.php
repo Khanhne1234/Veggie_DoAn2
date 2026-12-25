@@ -21,6 +21,7 @@ class LiveFragmentsController extends Controller
     }
 
     public function navigation(Request $request) { return $this->responseFor($request); }
+    public function dashboard(Request $request, DashboardController $controller) { return $this->responseFor($request, $controller->index($request)); }
     public function products(Request $request, ProductController $controller) { return $this->responseFor($request, $controller->index()); }
     public function orders(Request $request)
     {

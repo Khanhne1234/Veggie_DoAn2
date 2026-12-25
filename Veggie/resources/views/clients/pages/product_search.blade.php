@@ -10,7 +10,9 @@
             <div class="row">
                 <div class="col-lg-12">
                     <div class="tab-content">
-                        <div class="tab-pane fade active show" id="liton_product_grid">
+                        <div class="tab-pane fade active show" id="liton_product_grid"
+                            data-search-live-url="{{ route('search.live') }}"
+                            data-search-keyword="{{ $keyword }}" data-search-page="{{ $products->currentPage() }}">
                             <div class="ltn__product-tab-content-inner ltn__product-grid-view">
                                 <div class="row">
                                     @forelse ($products as $product)
@@ -81,3 +83,7 @@
     <!-- PRODUCT DETAILS AREA END -->
 
 @endsection
+
+@push('scripts')
+<script src="{{ asset('assets/clients/js/search-live.js') }}?v={{ filemtime(public_path('assets/clients/js/search-live.js')) }}"></script>
+@endpush

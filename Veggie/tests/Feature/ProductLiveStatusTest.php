@@ -14,6 +14,7 @@ class ProductLiveStatusTest extends TestCase
     {
         $product = $this->createInventoryProduct(3, 10000);
         $product->update(['name' => 'Tên mới', 'price' => 12500, 'stock' => 2, 'status' => 'out_of_stock']);
+        $product->images()->create(['image' => 'upload/products/moi.webp']);
 
         $this->getJson(route('products.live', ['ids' => [$product->id]]))
             ->assertOk()->assertHeader('Cache-Control', 'no-store, private')
@@ -22,6 +23,7 @@ class ProductLiveStatusTest extends TestCase
             ->assertJsonPath('products.0.price', 12500)
             ->assertJsonPath('products.0.stock', 2)
             ->assertJsonPath('products.0.available', false)
+            ->assertJsonPath('products.0.image_url', asset('storage/upload/products/moi.webp'))
             ->assertJsonMissingPath('products.0.description');
     }
 
@@ -30,6 +32,21 @@ class ProductLiveStatusTest extends TestCase
         $product = $this->createInventoryProduct();
         $this->get(route('products.index'))->assertOk()->assertSee('data-live-product="'.$product->id.'"', false);
         $this->get(route('product.detail', $product->slug))->assertOk()->assertSee('data-live-stock', false);
+        $this->get(route('home'))->assertOk()->assertSee('data-live-product="'.$product->id.'"', false);
+    }
+
+    public function test_product_detail_poll_includes_changed_description_category_unit_and_images(): void
+    {
+        $product = $this->createInventoryProduct();
+        $product->update(['description' => 'Mô tả mới', 'unit' => 'hộp']);
+        $product->images()->create(['image' => 'upload/products/test.webp']);
+
+        $this->getJson(route('products.live', ['ids' => [$product->id], 'review_product' => $product->id]))
+            ->assertOk()
+            ->assertJsonPath('detail.description', 'Mô tả mới')
+            ->assertJsonPath('detail.category', $product->category->name)
+            ->assertJsonPath('detail.unit', 'hộp')
+            ->assertJsonPath('detail.images.0', asset('storage/upload/products/test.webp'));
     }
 
     public function test_stock_is_next_to_the_name_and_keeps_a_separate_live_update_target(): void

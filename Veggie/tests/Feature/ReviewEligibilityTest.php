@@ -85,4 +85,23 @@ class ReviewEligibilityTest extends TestCase
             ->assertRedirect(route('login'));
         $this->assertDatabaseCount('reviews', 0);
     }
+
+    public function test_live_reviews_update_and_the_form_tracks_the_current_customers_eligibility(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $other = $this->createInventoryCustomer();
+        $product = $this->createInventoryProduct();
+        $url = route('products.live', ['ids' => [$product->id], 'review_product' => $product->id]);
+
+        $this->actingAs($customer)->getJson($url)->assertOk()->assertJsonPath('review.state', 'waiting');
+        $this->purchase($customer, $product, 'completed');
+        $response = $this->getJson($url)->assertOk()->assertJsonPath('review.state', 'allowed');
+        $this->assertStringContainsString('id="review-form"', $response->json('review.form'));
+
+        $this->postJson('/review', ['product_id' => $product->id, 'rating' => 5, 'comment' => 'Rất tốt'])->assertCreated();
+        $response = $this->getJson($url)->assertOk()->assertJsonPath('review.state', 'reviewed');
+        $this->assertStringContainsString('Rất tốt', $response->json('review.list'));
+        $this->assertStringContainsString('1 Đánh giá', $response->json('review.rating'));
+        $this->actingAs($other)->getJson($url)->assertOk()->assertJsonPath('review.state', 'waiting');
+    }
 }

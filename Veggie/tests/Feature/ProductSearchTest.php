@@ -18,6 +18,27 @@ class ProductSearchTest extends TestCase
             ->assertOk()->assertSee($product->name);
     }
 
+    public function test_live_search_preserves_keyword_and_page_when_matching_products_change(): void
+    {
+        $products = collect();
+        for ($i = 0; $i < 14; $i++) {
+            $products->push($this->createInventoryProduct());
+        }
+        $url = '/search/live?'.http_build_query(['keyword' => 'Cà chua', 'page' => 2]);
+        $this->get($url)->assertOk()->assertViewHas('keyword', 'Cà chua')
+            ->assertViewHas('products', fn ($items) => $items->currentPage() === 2 && $items->count() === 2)
+            ->assertSee($products[13]->name);
+
+        $products[13]->update(['name' => 'Rau khác']);
+        $this->get($url)->assertOk()
+            ->assertViewHas('products', fn ($items) => $items->currentPage() === 2 && $items->count() === 1)
+            ->assertDontSee('Cà chua 14');
+
+        $this->createInventoryProduct();
+        $this->get($url)->assertOk()
+            ->assertViewHas('products', fn ($items) => $items->currentPage() === 2 && $items->count() === 2);
+    }
+
     public function test_search_rejects_non_string_or_overlong_keyword_without_server_error(): void
     {
         $this->getJson('/search?keyword%5B%5D=test')

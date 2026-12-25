@@ -55,6 +55,7 @@
 
 @php
     $liveListRoutes = [
+        'admin.dashboard' => 'admin.live.dashboard',
         'admin.products.index' => 'admin.live.products',
         'admin.categories.index' => 'admin.live.categories',
         'admin.users' => 'admin.live.users',
@@ -163,7 +164,7 @@
                     }
                     if (hasNewContact) {
                         current.contacts = latest.latest_contact_id;
-                        toastr.info('Có liên hệ mới. Tải lại danh sách để xem.');
+                        toastr.info('Có liên hệ mới. Vào danh sách liên hệ để xem.');
                     }
                 } catch (error) {
                     // A later poll will retry if the connection is temporarily unavailable.
