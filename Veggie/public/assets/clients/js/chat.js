@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const chatBox = document.getElementById('chat-box');
     const chatClose = document.getElementById('chat-close');
     const chatMessages = document.getElementById('chat-messages');
+    const chatSuggestions = document.getElementById('chat-suggestions');
     const messageInput = document.getElementById('message-input');
     const sendBtn = document.getElementById('send-btn');
     const requiredElements = [chatWidget, chatToggle, chatBox, chatClose, chatMessages, messageInput, sendBtn];
@@ -15,7 +16,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const historyUrl = chatWidget.dataset.historyUrl;
     const sendUrl = chatWidget.dataset.sendUrl;
-    const welcomeMessage = 'Xin chào! Tôi là trợ lý ảo của Veggie. Bạn có thể hỏi về sản phẩm, giá, giao hàng hoặc cách đặt hàng nhé! 🌿';
+    const suggestionButtons = chatWidget.querySelectorAll('[data-chat-suggestion]');
+    const welcomeMessage = 'Xin chào! Mình là trợ lý ảo của Broccoli. Bạn đang cần hỗ trợ vấn đề nào?';
     let historyPromise = null;
     let historyLoaded = false;
     let isSending = false;
@@ -41,6 +43,9 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     sendBtn.addEventListener('click', sendMessage);
+    suggestionButtons.forEach(button => {
+        button.addEventListener('click', () => sendMessage(button.dataset.chatSuggestion));
+    });
 
     messageInput.addEventListener('keydown', function (event) {
         if (event.key === 'Enter' && !event.isComposing) {
@@ -81,12 +86,17 @@ document.addEventListener('DOMContentLoaded', function () {
                 const data = await response.json();
                 chatMessages.replaceChildren();
 
-                if (data.status === 'success' && Array.isArray(data.messages) && data.messages.length > 0) {
+                const hasHistory = data.status === 'success' && Array.isArray(data.messages) && data.messages.length > 0;
+                if (hasHistory) {
                     data.messages.forEach(message => {
                         appendMessage(message.sender, message.message, message.id);
                     });
                 } else {
                     appendMessage('bot', welcomeMessage);
+                }
+                if (chatSuggestions) {
+                    chatMessages.appendChild(chatSuggestions);
+                    chatMessages.scrollTop = hasHistory ? chatSuggestions.offsetTop - chatMessages.offsetTop : 0;
                 }
 
                 historyLoaded = true;
@@ -113,15 +123,16 @@ document.addEventListener('DOMContentLoaded', function () {
         }
     }
 
-    async function sendMessage() {
-        const text = messageInput.value.trim();
+    async function sendMessage(suggestion) {
+        const isSuggestion = typeof suggestion === 'string';
+        const text = (isSuggestion ? suggestion : messageInput.value).trim();
 
         if (!text || isSending) {
             return;
         }
 
         setSending(true);
-        messageInput.value = '';
+        if (!isSuggestion) messageInput.value = '';
 
         const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
         const abortController = new AbortController();
@@ -170,7 +181,7 @@ document.addEventListener('DOMContentLoaded', function () {
             window.clearTimeout(timeoutId);
             hideTypingIndicator();
             setSending(false);
-            messageInput.focus();
+            if (!chatBox.classList.contains('hidden')) messageInput.focus();
         }
     }
 
@@ -226,6 +237,7 @@ document.addEventListener('DOMContentLoaded', function () {
         sendBtn.disabled = sending;
         sendBtn.setAttribute('aria-busy', String(sending));
         sendBtn.textContent = sending ? 'Đang gửi...' : 'Gửi';
+        suggestionButtons.forEach(button => { button.disabled = sending; });
     }
 
     function appendMessage(sender, text, id = null) {

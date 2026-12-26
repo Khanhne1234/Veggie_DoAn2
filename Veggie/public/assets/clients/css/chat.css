@@ -51,7 +51,7 @@
     width: 360px;
     height: min(520px, calc(100vh - 220px));
     height: min(520px, calc(100dvh - 220px));
-    min-height: 320px;
+    min-height: 0;
     background: #ffffff;
     border-radius: 16px;
     box-shadow: 0 10px 35px rgba(0, 0, 0, 0.15);
@@ -126,6 +126,7 @@
 /* Chat Messages */
 #chat-messages {
     flex-grow: 1;
+    min-height: 0;
     padding: 20px;
     overflow-y: auto;
     background-color: #f8fafc;
@@ -133,6 +134,57 @@
     flex-direction: column;
     gap: 12px;
     scroll-behavior: smooth;
+}
+
+#chat-suggestions {
+    flex-shrink: 0;
+    display: grid;
+    gap: 8px;
+    width: 100%;
+}
+
+#chat-suggestions button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    margin: 0;
+    padding: 11px 14px;
+    border: 1px solid #e2e8df;
+    border-radius: 10px;
+    background: #f0f4ed;
+    color: #263c2c;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+}
+
+#chat-suggestions button::after {
+    content: '→';
+    flex-shrink: 0;
+    color: #668b2b;
+    font-size: 18px;
+    line-height: 1;
+}
+
+#chat-suggestions button:hover:not(:disabled) {
+    border-color: #80b500;
+    background: #eef7dc;
+}
+
+#chat-suggestions button:disabled {
+    cursor: wait;
+    opacity: .6;
+}
+
+#chat-suggestions button:focus-visible {
+    outline: 2px solid #669000;
+    outline-offset: 2px;
 }
 
 #chat-messages::-webkit-scrollbar {
@@ -212,6 +264,7 @@
 
 /* Chat Input Section */
 #chat-input {
+    flex-shrink: 0;
     padding: 14px 16px;
     background: white;
     border-top: 1px solid rgba(0, 0, 0, 0.05);
@@ -222,6 +275,9 @@
 
 #message-input {
     flex-grow: 1;
+    min-width: 0;
+    height: 42px;
+    margin: 0;
     border: 1px solid #e2e8f0;
     border-radius: 22px;
     padding: 10px 16px;
@@ -322,5 +378,19 @@
         width: calc(100vw - 30px);
         height: min(480px, calc(100vh - 180px));
         height: min(480px, calc(100dvh - 180px));
+    }
+}
+
+@media (max-height: 600px) {
+    #chat-header {
+        padding: 10px 16px;
+    }
+
+    #chat-messages {
+        padding: 12px;
+    }
+
+    #chat-input {
+        padding: 8px 12px;
     }
 }

@@ -357,7 +357,7 @@ class ChatController extends Controller
         }
 
         if (str_contains($text, 'thanh toan') || str_contains($text, 'paypal')) {
-            return 'Veggie hiện hỗ trợ thanh toán khi nhận hàng (COD) và thanh toán trực tuyến qua PayPal nếu phương thức này hiển thị ở bước thanh toán. Bạn chỉ cần thêm sản phẩm vào giỏ, nhập địa chỉ nhận hàng rồi chọn phương thức thanh toán phù hợp nhé! 💳';
+            return 'Bạn có thể chọn thanh toán khi nhận hàng (COD) hoặc PayPal Sandbox tại bước thanh toán. PayPal Sandbox là môi trường thử nghiệm, không xử lý tiền thật nhé!';
         }
 
         if (str_contains($text, 'ship') || str_contains($text, 'giao hang') || str_contains($text, 'van chuyen')) {
@@ -373,7 +373,7 @@ class ChatController extends Controller
         }
 
         if (str_contains($text, 'khuyen mai') || str_contains($text, 'uu dai') || str_contains($text, 'giam gia')) {
-            return 'Bạn có thể hỏi mình tên sản phẩm hoặc xem mục Khuyến mãi trên cửa hàng để biết ưu đãi hiện có nhé!';
+            return 'Tại trang thanh toán, bạn có thể chọn mã đang có hoặc nhập mã rồi nhấn Áp dụng. Mã cần đang hoạt động, còn thời hạn và lượt sử dụng; mức giảm sẽ hiển thị trong tổng tiền trước khi đặt hàng nhé!';
         }
 
         $isCatalogLookup = $allowBroadProductMatch || $this->isCatalogLookup($text, $userText);
@@ -403,6 +403,10 @@ class ChatController extends Controller
 
             if ($requestedCategory) {
                 return "Danh mục {$requestedCategory->name} hiện đang tạm hết hàng. Bạn vui lòng quay lại sau nhé! 🌿";
+            }
+
+            if (in_array($politeText, ['shop co nhung loai rau cu qua nao', 'shop co nhung loai trai cay nao'], true)) {
+                return 'Mình chưa tìm thấy sản phẩm phù hợp hiện còn hàng. Bạn có thể xem danh sách sản phẩm hoặc hỏi tên sản phẩm cụ thể nhé!';
             }
         }
 

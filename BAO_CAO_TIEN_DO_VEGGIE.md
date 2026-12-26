@@ -1,95 +1,190 @@
-﻿# Báo cáo tiến độ đề tài Veggie
+# BÁO CÁO TIẾN ĐỘ VÀ NỘI DUNG VẤN ĐÁP
 
-**Ngày rà soát và kiểm thử gần nhất:** 21/12/2026  
-**Mốc báo cáo cuối:** 26/12/2026 (dự kiến)
+**Sinh viên:** Châu Hoàng Khanh  
+**Mã sinh viên:** 236768  
+**Lớp:** DH23TIN08  
+**Đề tài:** Hệ thống quản lý bán hàng Broccoli (Website bán thực phẩm trực tuyến)  
+**Cập nhật:** 23/12/2026
 
-**Tên đề tài đề xuất:** Xây dựng website bán thực phẩm trực tuyến Veggie tích hợp trợ lý tư vấn bán hàng. Hãy thay bằng tên đã đăng ký chính thức nếu khác.
+Tài liệu gồm nội dung cho từng mốc báo cáo và phần giải thích để chuẩn bị vấn đáp. Các mốc 14/11, 28/11 và 12/12 dựa trên nội dung sinh viên đã cung cấp. Các ngày trong giai đoạn cuối dựa trên báo cáo hiện có, lịch sử ghi nhận mã nguồn và kết quả kiểm thử; ngày ghi nhận thay đổi không nhất thiết là ngày bắt đầu thực hiện.
 
-## Tóm tắt để điền biểu mẫu
+## I. Tiến độ theo từng mốc báo cáo
 
-| Đợt báo cáo | Nội dung đề xuất |
-|---|---|
-| **14/11** | Khảo sát nghiệp vụ và xác định yêu cầu hệ thống; xác định tác nhân, chức năng; thiết kế Use Case, Class, Sequence và cơ sở dữ liệu; khởi tạo Laravel, cấu trúc dự án và khung giao diện. |
-| **28/11** | Xây dựng tài khoản khách hàng, kích hoạt/khôi phục mật khẩu, hồ sơ và địa chỉ; hoàn thiện danh mục/sản phẩm, tìm kiếm/lọc, yêu thích và giỏ hàng; xây dựng khu vực quản trị sản phẩm, danh mục, tài khoản và phân quyền. |
-| **12/12** | Xây dựng luồng đặt hàng COD/PayPal, kiểm tra tồn kho, quản lý trạng thái đơn; bổ sung liên hệ, đánh giá, thông báo, dashboard và trợ lý tư vấn; kiểm thử tích hợp các luồng chính. |
-| **26/12** | Đến 21/12: đã rà soát và cải thiện luồng đặt hàng, thanh toán PayPal Sandbox, hủy đơn/hoàn tiền, tài khoản, liên hệ và đồng bộ trạng thái; chạy kiểm thử hồi quy, chuẩn bị mã nguồn và hướng dẫn cài đặt. Trước hạn: tiếp tục kiểm tra demo thực tế, đối chiếu minh chứng, hoàn thiện báo cáo, slide và kịch bản bảo vệ. |
+### Ngày 14/11/2026 — Khảo sát, phân tích và thiết kế
 
-Các ngày trong bảng là hạn báo cáo, nộp trước 17h00. Ngày 26/12 chưa đến tại thời điểm cập nhật 21/12; các nội dung còn lại là dự kiến, không phải xác nhận đã nộp hay nghiệm thu.
+**Đã báo cáo:**
 
-## Rà soát hiện trạng dự án
+- Khảo sát quy trình mua hàng, quản lý sản phẩm, xử lý đơn hàng và hỗ trợ khách hàng.
+- Xác định các tác nhân: khách vãng lai, khách hàng, nhân viên và quản trị viên; mô tả quyền và phạm vi chức năng.
+- Xác định yêu cầu chức năng, phi chức năng, phạm vi thanh toán COD/PayPal và trợ lý bán hàng.
+- Hoàn thiện Use Case tổng quát, Use Case khách hàng/quản trị, Class và Sequence cho các luồng chính.
+- Thiết kế cơ sở dữ liệu cho tài khoản, vai trò, quyền, sản phẩm, giỏ hàng, đơn hàng và các chức năng tương tác.
+- Thiết lập Laravel, cấu trúc MVC, migrations, seeders và khung giao diện.
 
-Dự án là ứng dụng Laravel 12 / PHP 8.2, giao diện Blade và Vite. Cấu trúc mã nguồn hiện có cả routes, controllers, models, migrations, seeders và giao diện cho phía khách hàng lẫn quản trị. Chưa xác nhận được bộ sơ đồ Use Case, Class và Sequence trong workspace hiện tại.
+**Cách thực hiện để trình bày khi vấn đáp:**
 
-Các nhóm chức năng đã có triển khai trong mã nguồn:
+1. Xác định quy trình: khách xem sản phẩm → thêm vào giỏ → nhập/chọn địa chỉ → đặt hàng → quản trị xử lý đơn → khách theo dõi và xác nhận nhận hàng.
+2. Phân chia chức năng theo tác nhân. Ví dụ: khách vãng lai xem sản phẩm; khách hàng đặt hàng; nhân viên và quản trị thao tác trong phần quản lý theo quyền được cấp.
+3. Từ chức năng, xác định các thực thể và quan hệ: một danh mục có nhiều sản phẩm; một đơn có nhiều dòng chi tiết; mỗi dòng chi tiết gắn với một sản phẩm.
+4. Dùng migration để mô tả cấu trúc bảng và seeders để tạo dữ liệu ban đầu. Áp dụng MVC: route nhận yêu cầu, controller xử lý, model thao tác dữ liệu và Blade hiển thị giao diện.
 
-- **Khách hàng:** đăng ký/kích hoạt, đăng nhập, quên và đặt lại mật khẩu, hồ sơ, đổi mật khẩu, địa chỉ giao hàng.
-- **Mua sắm:** trang chủ, danh sách/lọc/tìm kiếm/chi tiết sản phẩm, giỏ hàng khách và thành viên, hợp nhất giỏ sau đăng nhập, yêu thích.
-- **Giao dịch:** checkout, COD và PayPal, ghi nhận đơn/chi tiết/thanh toán, cập nhật tồn kho; theo dõi, hủy đơn và xác nhận đã nhận.
-- **Tương tác:** liên hệ, đánh giá sản phẩm, hội thoại trợ lý Gemini và phản hồi dự phòng.
-- **Quản trị:** đăng nhập, phân quyền theo vai trò, quản lý người dùng, danh mục, sản phẩm, đơn hàng, thông tin liên hệ, thông báo và dashboard thống kê.
-- **Kiểm thử:** ngày 21/12/2026, `php artisan test --compact` đạt **100 bài, 698 assertions**; `node --test tests/js/*.test.cjs` đạt **5 bài**. Kiểm thử PayPal sử dụng phản hồi giả lập; kết quả không thay thế thử nghiệm Sandbox thực tế hoặc kiểm thử đồng thời trên MySQL.
-- **Cập nhật gần đây:** bổ sung đồng bộ trạng thái đơn hàng, giỏ hàng, thông tin sản phẩm và một số danh sách quản trị bằng kiểm tra định kỳ, không tự tải lại trang; bổ sung bảo vệ quyền xem đơn, kiểm tra trạng thái tài khoản và các kiểm thử liên quan.
+### Ngày 28/11/2026 — Xây dựng tài khoản, sản phẩm và giỏ hàng
 
-### Kết quả cập nhật ngày 15/12/2026
+**Đã báo cáo:**
 
-Đây là mốc ghi nhận lịch sử ngày 15/12; các nhận định chưa hoàn tất bên dưới không đại diện cho hiện trạng sau các thay đổi ngày 21/12.
+- Hoàn thiện đăng ký, kích hoạt email, đăng nhập/đăng xuất, quên và đặt lại mật khẩu.
+- Hoàn thiện hồ sơ, đổi mật khẩu và quản lý địa chỉ giao hàng.
+- Xây dựng trang chủ, danh sách, lọc, tìm kiếm, chi tiết và sản phẩm liên quan.
+- Hoàn thiện yêu thích; thêm, sửa số lượng, xóa và xem giỏ hàng.
+- Xử lý giỏ khách vãng lai, giỏ tài khoản và hợp nhất giỏ sau đăng nhập; kiểm tra tồn kho và dữ liệu số lượng.
+- Xây dựng đăng nhập quản trị, phân quyền cơ bản, quản lý danh mục và sản phẩm/ảnh/tồn kho.
 
-- **Mã giảm giá:** phía quản trị có chức năng phát hành/ngừng mã theo thời hạn và số lượt; checkout đã có chọn hoặc nhập mã và tính toán phía máy chủ.
-- **Địa chỉ giao hàng:** bổ sung các trường có cấu trúc cho phiên bản danh mục, mã/tên tỉnh, huyện, xã và địa chỉ chi tiết; đã chạy migration địa chỉ trên cơ sở dữ liệu dự án. Form tại tài khoản và checkout dùng chung luồng tải danh mục, kiểm tra quan hệ địa phương phía máy chủ và báo lỗi khi không tải được danh mục. Địa chỉ cũ được giữ lại, có thể sửa và xác nhận lại; bản chụp địa chỉ của đơn cũ được bảo toàn khi chỉnh sửa. Đã bổ sung khóa giao dịch để tránh xóa địa chỉ đang liên quan đến đơn vừa tạo.
-- **Nguồn địa phương:** hỗ trợ cấu hình danh mục v1 ba cấp hoặc v2 tỉnh–phường/xã. Hiện giữ v2 như trước; **chưa lựa chọn nguồn ba cấp chính thức**, không coi v2 là đã đáp ứng yêu cầu quận/huyện. Đã kiểm tra API v2 thực tế bằng phiên thử nghiệm độc lập, nhận 34 tỉnh/thành; dữ liệu và tính khả dụng phụ thuộc nhà cung cấp.
-- **Báo giá COD:** máy chủ tính lại tiền hàng, mã giảm giá và phí; kiểm tra dữ liệu/báo giá đã xác nhận trước khi ghi đơn. Nếu thông tin hoặc số tiền thay đổi, yêu cầu khách kiểm tra lại. Địa chỉ và mã được giữ lại để khách có thể báo giá lại.
-- **Hủy đơn:** thao tác hủy và hoàn tồn được đặt trong transaction có khóa, ngăn hủy lặp; quản trị vẫn hủy được đơn đang xử lý. Hủy đơn PayPal đã thanh toán chưa thực hiện hoàn tiền tự động.
-- **Giao diện:** đã tinh chỉnh các form địa chỉ và phần thanh toán theo hướng gọn, rõ ràng. JavaScript được kiểm tra bằng fixture; **chưa kiểm thử tương tác desktop/mobile bằng phiên khách thực**, nên chưa coi đó là minh chứng nghiệm thu đầy đủ.
-- **Kiểm thử:** `php artisan test` đạt **34 bài, 222 assertions** ngày 15/12/2026. Đây là kết quả môi trường kiểm thử, không thay thế kiểm thử dịch vụ vận chuyển, thanh toán thật hoặc thử nghiệm đồng thời trên cơ sở dữ liệu triển khai.
+**Cách thực hiện để trình bày khi vấn đáp:**
 
-**Tại ngày 15/12 — chưa hoàn tất / cần quyết định:** phí giao mặc định 15.000đ, chưa có bảng phí thực tế hoặc API báo giá; nguồn dữ liệu quận/huyện và cách tính phí chưa chốt. Tại mốc này, thiết kế PayPal và các sửa đổi liên hệ còn chờ triển khai; xem cập nhật hiện tại bên dưới.
+1. Các biểu mẫu gửi dữ liệu đến Laravel để xác thực; tài khoản và địa chỉ được lưu trong cơ sở dữ liệu. Chức năng gửi email cần được kiểm tra thêm bằng cấu hình email thực tế.
+2. Sản phẩm được lấy từ cơ sở dữ liệu để hiển thị; chức năng tìm kiếm và lọc xây dựng truy vấn theo dữ liệu khách nhập/chọn.
+3. Giỏ của khách vãng lai được lưu theo phiên; sau khi đăng nhập, hệ thống hợp nhất dữ liệu với giỏ của tài khoản và kiểm tra số lượng theo tồn kho.
+4. Phía quản trị dùng tài khoản và quyền để giới hạn thao tác; dữ liệu danh mục, sản phẩm và tồn kho được cập nhật qua các form quản lý.
 
-### Tiến độ chuẩn bị mốc 26/12 — cập nhật đến 21/12/2026
+### Ngày 12/12/2026 — Xây dựng chức năng mua hàng và quản lý
 
-**Đã triển khai và kiểm tra:**
+**Đã báo cáo:**
 
-- Rà soát luồng đặt hàng COD và PayPal, xác nhận/hủy đơn và hoàn tiền. Với PayPal Sandbox, hệ thống lưu thông tin đơn và giữ tồn trước khi capture; giao dịch chưa rõ kết quả được giữ để đối soát. Trạng thái hủy đơn và hoàn tiền được hiển thị riêng.
-- Bổ sung kiểm tra quyền sở hữu đơn, ngăn hủy lặp, bảo vệ lịch sử đơn trước việc xóa sản phẩm, xác nhận hàng về kho khi admin hủy đơn đang xử lý và bước admin xác nhận đã thu tiền COD.
-- Điều chỉnh liên hệ: lấy email người nhận từ bản ghi được chọn, cho phép khách liên hệ nhiều lần và làm rõ rằng máy chủ nhận gửi thư chưa đồng nghĩa khách đã nhận. Bổ sung trạng thái chờ khi gửi phản hồi.
-- Cải thiện câu trả lời chatbot với lời chào/cảm ơn, hướng dẫn đặt hàng và thông tin giao hàng; khi dịch vụ AI không khả dụng có phản hồi dự phòng phù hợp.
-- Đồng bộ định kỳ trạng thái đơn, giỏ hàng, giá/tồn sản phẩm và một số danh sách quản trị. Khi admin xác nhận đơn, trang chi tiết khách có thể tự hiện nút xác nhận đã nhận hàng mà không cần tải lại; hệ thống không tự xác nhận thay khách.
-- Hoàn thiện hướng dẫn cài đặt và chuẩn bị gói mã nguồn bàn giao; đã kiểm tra migration, dữ liệu mẫu và đăng nhập mẫu trên SQLite thử nghiệm riêng. Gói không bao gồm cơ sở dữ liệu hiện tại, tệp cấu hình bí mật hoặc thư viện cài lại được.
-- Kiểm thử tự động ngày 21/12: **100 bài Laravel / 698 assertions** và **5 bài JavaScript**, đều đạt.
+- Hoàn thiện luồng đặt hàng COD/PayPal, kiểm tra tồn kho và quản lý trạng thái đơn hàng.
+- Bổ sung liên hệ, đánh giá, thông báo, dashboard và trợ lý tư vấn.
+- Kiểm thử tích hợp các luồng chính.
 
-**Cần thực hiện hoặc xác nhận trước hạn 26/12:**
+**Cách thực hiện để trình bày khi vấn đáp:**
 
-- Demo các vai trò và luồng đặt hàng, xác nhận/hủy, trạng thái hoàn tiền trên trình duyệt; lưu ảnh hoặc video minh chứng. PayPal hiện chỉ hỗ trợ Sandbox, chưa xác nhận giao dịch tiền thật.
-- Kiểm tra email thực tế với cấu hình SMTP phù hợp; dữ liệu `.env.example` dùng chế độ ghi log và không gửi thư thật.
-- Kiểm tra cài đặt và cạnh tranh dữ liệu trên MySQL triển khai, thiết lập Laravel Scheduler nếu cần đối soát PayPal định kỳ; các kiểm thử tự động hiện dùng SQLite và dịch vụ PayPal giả lập.
-- Rà soát phí vận chuyển và nguồn dữ liệu địa phương; hoàn thiện/đối chiếu sơ đồ, báo cáo, slide và kịch bản bảo vệ theo yêu cầu giảng viên. Chưa có đủ minh chứng để xác nhận các tài liệu này đã hoàn thành.
+1. Tại trang thanh toán, khách chọn địa chỉ, phương thức thanh toán và kiểm tra thông tin đơn hàng.
+2. Máy chủ kiểm tra lại giỏ hàng, số lượng, địa chỉ và số tiền trước khi ghi nhận đơn; không chỉ dựa vào giá trị hiển thị trên trình duyệt.
+3. Đơn hàng và chi tiết đơn được lưu để khách theo dõi; quản trị cập nhật trạng thái theo quy trình xử lý.
+4. Xây dựng form liên hệ và đánh giá, bảng thống kê quản trị, cùng trợ lý tư vấn. Các chức năng này tiếp tục được rà soát và điều chỉnh ở giai đoạn sau.
 
-## Đánh giá theo bốn mốc
+### Ngày 26/12/2026 — Rà soát, sửa lỗi và kiểm thử
 
-| Mốc | Cách báo cáo trung thực theo bằng chứng hiện tại |
-|---|---|
-| 14/11 | Nền tảng Laravel hiện có trong repository. Cần bổ sung sơ đồ đã nộp, ảnh giao diện/commit hoặc nhật ký làm việc để xác minh công việc phân tích, thiết kế tại mốc này. |
-| 28/11 | Các chức năng khách hàng và quản trị nêu trên hiện có mã nguồn. Repository hiện tại không đủ xác nhận chính xác chức năng nào đã xong trước ngày 28/11; đối chiếu lịch sử commit và bản demo trước khi ghi trạng thái “đã hoàn thành”. |
-| 12/12 | Cập nhật ngày 15/12 cho thấy đã có thêm kết quả checkout và kiểm thử nêu trên; cần đối chiếu minh chứng thời điểm 12/12 trước khi gán kết quả cho mốc này. |
-| 26/12 | Đến ngày 21/12 đã có kết quả rà soát, sửa lỗi, kiểm thử và hướng dẫn cài đặt như mục trên. Còn dự kiến demo các vai trò, kiểm tra Sandbox/email và hoàn thiện minh chứng, báo cáo, slide trước hạn; chưa xác nhận đã nộp hoặc nghiệm thu. |
+**Nội dung có thể điền vào bảng tiến độ — kết quả đã ghi nhận đến 23/12:**
 
-Không đủ dữ liệu để gán phần trăm hoàn thành đáng tin cậy hoặc khẳng định lịch sử tiến độ theo từng ngày chỉ dựa trên mã nguồn tại thời điểm hiện tại.
+- Rà soát các luồng giỏ hàng, đặt hàng, thanh toán COD/PayPal Sandbox, quản lý đơn hàng, tồn kho và phân quyền.
+- Điều chỉnh chức năng mã giảm giá: khách hàng có thể chọn hoặc nhập mã trong cùng khu vực thanh toán; sửa lỗi kiểm tra thời gian hiệu lực của mã.
+- Sửa lỗi thông báo yêu thích; bổ sung kiểm tra tồn kho âm, email quản trị, tìm kiếm và điều kiện đánh giá sản phẩm.
+- Điều chỉnh hiển thị số lượng tồn cạnh tên sản phẩm; bổ sung kiểm thử cho các chức năng đã sửa.
+- Ngày 23/12, chạy kiểm thử hồi quy: 118 bài Laravel, 887 assertions và 8 bài JavaScript đều đạt.
 
-## Các vấn đề cần ưu tiên trước nghiệm thu
+**Công việc dự kiến trước mốc báo cáo:**
 
-1. **PayPal và hoàn tiền:** đã có giữ tồn, bản chụp dữ liệu và đối soát; tích hợp chỉ cho phép Sandbox. Cần demo Sandbox, vận hành Scheduler khi cần và xử lý thủ công các giao dịch chưa rõ kết quả; chưa xác nhận an toàn cho giao dịch thật.
-2. **Quyền và trạng thái đơn:** chi tiết đơn đã kiểm tra quyền sở hữu; hủy đơn và hoàn tồn có khóa, ngăn hủy lặp. Cần kiểm thử cạnh tranh trên MySQL triển khai và tiếp tục thống nhất cách xử lý các giá trị `canceled`/`cancelled` cũ.
-3. **Địa chỉ và vận chuyển:** tiếp tục kiểm thử dữ liệu cũ, lựa chọn nguồn địa phương và xác định bảng phí/đơn vị vận chuyển thực tế; chưa có xác nhận tích hợp dịch vụ vận chuyển thật.
-4. **Liên hệ và email:** các lỗi nhận nhầm email và không cho liên hệ lại đã được xử lý; vẫn cần kiểm tra gửi/nhận thực tế và theo dõi thư bị trả về. Chưa có xác nhận gửi email thực tế cho mọi trường hợp.
-5. **Doanh thu và đánh giá:** cần thống nhất dashboard thể hiện tổng giá trị đơn hay doanh thu thực thu; đối chiếu điều kiện đánh giá sản phẩm với quy tắc nghiệp vụ trước nghiệm thu.
-6. **Tài liệu:** đã có hướng dẫn cài đặt và gói mã nguồn sạch; cần bổ sung minh chứng, đối chiếu tên đề tài, sơ đồ, slide và yêu cầu báo cáo của giảng viên. Không đưa khóa dịch vụ hoặc dữ liệu cá nhân không cần thiết vào bản nộp.
+- Trình diễn lại các luồng chính; kiểm tra PayPal Sandbox, email và môi trường MySQL, lưu hình ảnh minh chứng.
+- Đối chiếu báo cáo, sơ đồ, slide và hướng dẫn cài đặt; kiểm tra lại gói mã nguồn bàn giao.
 
-## Minh chứng nên chuẩn bị
+## II. Chi tiết những ngày ghi nhận công việc ở giai đoạn cuối
 
-- Ảnh/chụp màn hình hoặc video ngắn cho từng luồng: đăng ký, tìm sản phẩm, giỏ hàng, checkout, đơn hàng và quản trị.
-- Bảng kiểm thử ghi bước chạy, dữ liệu, kết quả mong đợi/thực tế và trạng thái đạt/chưa đạt.
-- Danh sách test và kết quả gần nhất: ngày 21/12 có 100 bài Laravel đạt, 698 assertions và 5 bài JavaScript đạt. Cần lưu kết quả và bổ sung minh chứng trình duyệt thực, vận chuyển và PayPal Sandbox trước nghiệm thu.
-- Sơ đồ đã đồng bộ với code cuối, hướng dẫn cài đặt, dữ liệu demo và danh sách giới hạn còn lại.
+### Ngày 15/12/2026 — Mã giảm giá, địa chỉ và báo giá
 
-## Kết luận để trình bày
+**Làm gì:**
 
-Đến ngày 21/12/2026, đề tài đã có các luồng nghiệp vụ chính ở phía khách hàng và quản trị; các nội dung rà soát, sửa lỗi, kiểm thử và đóng gói đã thực hiện được nêu ở trên. Trước mốc 26/12 cần tiếp tục demo, lưu minh chứng và hoàn thiện tài liệu bảo vệ; các tích hợp và môi trường chưa kiểm chứng không được trình bày là đã nghiệm thu. Không tự suy diễn tỷ lệ hoàn thành.
+- Bổ sung quản lý mã giảm giá; khách có thể chọn hoặc nhập mã tại trang thanh toán.
+- Điều chỉnh địa chỉ giao hàng, báo giá đặt hàng và xử lý hủy đơn.
+
+**Làm như thế nào:**
+
+- Quản trị tạo mã với loại giảm theo số tiền hoặc phần trăm, thời gian áp dụng và giới hạn lượt dùng. Máy chủ kiểm tra điều kiện trước khi tính giảm giá.
+- Địa chỉ được lưu với thông tin địa phương và địa chỉ chi tiết; form lấy dữ liệu địa phương và kiểm tra thông tin gửi lên.
+- Máy chủ tính lại tiền hàng, phí giao hàng và mức giảm; kiểm tra dữ liệu và báo giá trước khi ghi nhận đơn.
+- Khi hủy đơn, hệ thống xử lý cập nhật trạng thái và hoàn tồn trong giao dịch cơ sở dữ liệu để hạn chế thao tác lặp.
+
+### Ngày 16/12/2026 — Thanh toán PayPal và hoàn tiền
+
+**Làm gì:**
+
+- Tiếp tục điều chỉnh luồng PayPal Sandbox, hủy đơn và theo dõi hoàn tiền.
+
+**Làm như thế nào:**
+
+- Lưu thông tin lần thanh toán để theo dõi trạng thái xử lý và hỗ trợ đối soát khi kết quả chưa rõ.
+- Với đơn đã thanh toán cần hoàn tiền, hệ thống ghi nhận trạng thái hoàn tiền riêng với trạng thái đơn hàng.
+- Bổ sung kiểm thử cho các trường hợp thanh toán và hủy đơn. Đây là môi trường Sandbox, không khẳng định đã xử lý giao dịch tiền thật.
+
+### Ngày 21/12/2026 — Đồng bộ dữ liệu và bảo vệ đơn hàng
+
+**Làm gì:**
+
+- Rà soát quyền xem đơn, hủy đơn và bảo vệ lịch sử sản phẩm trong đơn.
+- Điều chỉnh liên hệ, trợ lý tư vấn và cập nhật trạng thái trên giao diện.
+
+**Làm như thế nào:**
+
+- Kiểm tra quyền sở hữu trước khi khách xem đơn; sử dụng giao dịch và khóa dữ liệu trong những thao tác cần kiểm soát đồng thời.
+- Không cho xóa sản phẩm còn được tham chiếu trong chi tiết đơn hàng, nhằm giữ lịch sử đơn.
+- Giao diện định kỳ gửi yêu cầu lấy trạng thái mới cho đơn hàng, giỏ hàng, sản phẩm và một số danh sách quản trị, không cần người dùng tự tải lại trang.
+- Điều chỉnh luồng phản hồi liên hệ và bổ sung câu trả lời dự phòng khi dịch vụ trợ lý không khả dụng.
+
+### Ngày 22/12/2026 — Sửa lỗi mã giảm giá và kiểm tra đầu vào
+
+**Làm gì:**
+
+- Kiểm tra lại mã giảm giá, yêu thích, đánh giá, tồn kho, email quản trị và tìm kiếm.
+- Điều chỉnh cách hiển thị số lượng tồn cạnh tên sản phẩm.
+
+**Làm như thế nào:**
+
+- Thống nhất so sánh thời điểm bắt đầu/kết thúc mã theo giờ Việt Nam; kiểm tra mã đang hoạt động, còn hạn và còn lượt trước khi áp dụng.
+- Cho khách chọn mã có sẵn hoặc tự nhập mã trong cùng khu vực thanh toán; máy chủ vẫn kiểm tra lại mã và tính số tiền giảm.
+- Chỉ hiển thị thông báo yêu thích thành công sau khi nhận xác nhận lưu từ máy chủ.
+- Không cho lưu tồn kho âm; kiểm tra email quản trị và kiểu dữ liệu tìm kiếm. Chỉ cho đánh giá sản phẩm trong đơn đã hoàn thành, không đánh giá trùng và giới hạn nội dung.
+
+### Ngày 23/12/2026 — Kiểm thử hồi quy và tổng hợp báo cáo
+
+**Làm gì:**
+
+- Chạy lại bộ kiểm thử tự động và tổng hợp nội dung tiến độ theo hiện trạng.
+
+**Làm như thế nào:**
+
+- Chạy bộ kiểm thử Laravel: 118 bài đạt, tổng cộng 887 assertions.
+- Chạy bộ kiểm thử JavaScript: 8/8 bài đạt.
+- Ghi nhận phạm vi kiểm thử: Laravel dùng SQLite trong bộ nhớ; một số dịch vụ như PayPal và Gemini dùng phản hồi giả lập. Cần kiểm tra thêm môi trường tích hợp thực tế và MySQL.
+
+## III. Câu hỏi vấn đáp tham khảo
+
+**1. Vì sao hệ thống dùng mô hình MVC?**
+
+Em sử dụng MVC để phân chia trách nhiệm: model làm việc với dữ liệu, view hiển thị giao diện, controller tiếp nhận và xử lý yêu cầu. Cách tổ chức này giúp dễ bảo trì và kiểm tra từng phần hơn.
+
+**2. Khi đặt hàng, vì sao phải tính lại tiền ở máy chủ?**
+
+Vì dữ liệu hiển thị trên trình duyệt có thể thay đổi hoặc không còn mới. Máy chủ lấy lại dữ liệu sản phẩm, số lượng, địa chỉ và mã giảm giá để kiểm tra và tính tiền trước khi ghi đơn.
+
+**3. Mã giảm giá được kiểm tra như thế nào?**
+
+Hệ thống tìm mã người dùng chọn hoặc nhập, kiểm tra trạng thái, thời gian bắt đầu/kết thúc và số lượt còn lại. Mức giảm được tính theo số tiền hoặc phần trăm và không vượt quá tiền hàng.
+
+**4. Vì sao có chức năng khóa dữ liệu khi đặt hoặc hủy đơn?**
+
+Nhiều thao tác có thể cùng lúc thay đổi tồn kho hoặc đơn hàng. Giao dịch và khóa bản ghi giúp hạn chế cập nhật trùng, giảm rủi ro sai số lượng. Tuy nhiên, cần tiếp tục kiểm thử đồng thời trên MySQL của môi trường triển khai.
+
+**5. Ai được đánh giá sản phẩm?**
+
+Khách hàng có đơn đã hoàn thành chứa sản phẩm đó mới được đánh giá; hệ thống kiểm tra để không gửi đánh giá trùng và giới hạn nội dung.
+
+**6. PayPal trong đề tài đã dùng tiền thật chưa?**
+
+Chưa. Tích hợp hiện giới hạn ở PayPal Sandbox. Các bài kiểm thử tự động có dùng phản hồi giả lập; cần trình diễn và kiểm tra riêng bằng tài khoản Sandbox.
+
+**7. Vì sao không xóa sản phẩm đã có trong đơn?**
+
+Chi tiết đơn tham chiếu đến sản phẩm. Việc hạn chế xóa giúp giữ dữ liệu lịch sử và tránh làm mất liên kết của đơn hàng đã phát sinh.
+
+**8. Kết quả kiểm thử chứng minh điều gì?**
+
+Ngày 23/12, 118 bài Laravel và 8 bài JavaScript đều đạt trong môi trường kiểm thử. Kết quả này hỗ trợ kiểm tra hồi quy các tình huống đã viết, nhưng chưa thay thế kiểm thử trên trình duyệt, MySQL hoặc dịch vụ bên ngoài.
+
+**9. Dashboard có phải doanh thu thực thu không?**
+
+Chưa nên gọi là doanh thu thực thu. Thống kê hiện dựa trên tổng giá trị các đơn chưa hủy; cần phân biệt với số tiền thực tế đã thu.
+
+## IV. Lưu ý trước buổi báo cáo
+
+- Đối chiếu sơ đồ, hình ảnh và nội dung các mốc đã báo cáo với tài liệu thực tế trước khi trình bày.
+- Kiểm tra lại PayPal Sandbox, email, MySQL và các tình huống đồng thời. Phí giao hàng mặc định hiện được cấu hình 15.000 đồng; chưa xác nhận tích hợp đơn vị vận chuyển thực tế.
+- Tại thời điểm rà soát chưa thấy gói ZIP bàn giao trong thư mục làm việc; cần kiểm tra lại nơi lưu hoặc tạo lại trước khi nộp.
+- Mốc 26/12 chưa đến tại ngày cập nhật; chỉ trình bày các công việc dự kiến là đã hoàn thành sau khi thực sự làm xong.

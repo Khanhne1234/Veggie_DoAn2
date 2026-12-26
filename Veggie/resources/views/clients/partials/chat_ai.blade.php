@@ -18,7 +18,16 @@
         </div>
         <div id="chat-messages">
             <div class="chat-message bot">
-                Xin chào! Tôi là trợ lý ảo của Veggie. Bạn có thể hỏi về sản phẩm, giá, giao hàng hoặc cách đặt hàng nhé! 🌿
+                Xin chào! Mình là trợ lý ảo của Broccoli. Bạn đang cần hỗ trợ vấn đề nào?
+            </div>
+            <div id="chat-suggestions" aria-label="Các chủ đề hỗ trợ">
+                <button type="button" data-chat-suggestion="Shop có những loại rau củ quả nào?">Shop có những loại rau củ quả nào?</button>
+                <button type="button" data-chat-suggestion="Shop có những loại trái cây nào?">Shop có những loại trái cây nào?</button>
+                <button type="button" data-chat-suggestion="Cách đặt hàng như thế nào?">Cách đặt hàng như thế nào?</button>
+                <button type="button" data-chat-suggestion="Phí giao hàng tính như thế nào?">Phí giao hàng tính như thế nào?</button>
+                <button type="button" data-chat-suggestion="Có những phương thức thanh toán nào?">Có những phương thức thanh toán nào?</button>
+                <button type="button" data-chat-suggestion="Đơn hàng của tôi đang ở đâu?">Đơn hàng của tôi đang ở đâu?</button>
+                <button type="button" data-chat-suggestion="Cách sử dụng mã giảm giá như thế nào?">Cách sử dụng mã giảm giá như thế nào?</button>
             </div>
         </div>
         <div id="chat-input">

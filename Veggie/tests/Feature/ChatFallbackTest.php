@@ -9,11 +9,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\BuildsInventoryFixtures;
 use Tests\TestCase;
 
 class ChatFallbackTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, BuildsInventoryFixtures;
 
     private Product $salmon;
 
@@ -177,6 +178,71 @@ class ChatFallbackTest extends TestCase
 
         $this->assertStringContainsString('chọn phương thức thanh toán', $reply);
         $this->assertLessThan(strpos($reply, 'bấm nút đặt hàng'), strpos($reply, 'chọn phương thức thanh toán'));
+    }
+
+    public function test_suggested_questions_receive_local_answers_and_are_saved_in_history(): void
+    {
+        $fruit = Category::create(['name' => 'Trái cây', 'slug' => 'trai-cay']);
+        $this->createProduct($fruit, ['name' => 'Táo xanh', 'slug' => 'tao-xanh', 'price' => 30000, 'stock' => 4]);
+        config()->set('services.gemini.api_key', 'test-api-key');
+        Http::fake();
+
+        $questions = [
+            'Shop có những loại rau củ quả nào?' => $this->tomato->name,
+            'Shop có những loại trái cây nào?' => 'Táo xanh',
+            'Cách đặt hàng như thế nào?' => 'thêm sản phẩm vào giỏ',
+            'Phí giao hàng tính như thế nào?' => 'bước thanh toán',
+            'Có những phương thức thanh toán nào?' => 'PayPal Sandbox',
+            'Đơn hàng của tôi đang ở đâu?' => 'chưa thể tra cứu trạng thái',
+            'Cách sử dụng mã giảm giá như thế nào?' => 'nhập mã rồi nhấn Áp dụng',
+        ];
+
+        foreach ($questions as $question => $expected) {
+            $response = $this->postJson(route('chat.send'), ['message' => $question])
+                ->assertOk()->assertJsonPath('reply_source', 'local')
+                ->assertJsonPath('user_message.message', $question);
+            $this->assertStringContainsString($expected, $response->json('bot_message.message'));
+        }
+
+        $this->getJson(route('chat.history'))->assertOk()->assertJsonCount(14, 'messages');
+        Http::assertNothingSent();
+    }
+
+    public function test_suggested_category_without_matching_products_has_a_local_response(): void
+    {
+        config()->set('services.gemini.api_key', 'test-api-key');
+        Http::fake();
+        $this->postJson(route('chat.send'), ['message' => 'Shop có những loại trái cây nào?'])
+            ->assertOk()->assertJsonPath('reply_source', 'local')
+            ->assertJsonPath('bot_message.message', 'Mình chưa tìm thấy sản phẩm phù hợp hiện còn hàng. Bạn có thể xem danh sách sản phẩm hoặc hỏi tên sản phẩm cụ thể nhé!');
+        Http::assertNothingSent();
+    }
+
+    public function test_suggestions_are_available_on_both_client_layouts(): void
+    {
+        foreach ([route('home'), route('products.index')] as $url) {
+            $response = $this->get($url)->assertOk();
+            $this->assertSame(7, substr_count($response->getContent(), 'data-chat-suggestion='));
+            $response->assertDontSee('Câu hỏi gợi ý')->assertSee('Cách sử dụng mã giảm giá như thế nào?');
+            $document = new \DOMDocument();
+            $document->loadHTML('<?xml encoding="UTF-8">'.$response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+            $xpath = new \DOMXPath($document);
+            $this->assertSame(7, $xpath->query('//*[@id="chat-messages"]//*[@id="chat-suggestions"]//button')->length);
+        }
+    }
+
+    public function test_authenticated_customer_suggested_question_uses_own_chat_history(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $question = 'Cách đặt hàng như thế nào?';
+
+        $this->actingAs($customer)->postJson(route('chat.send'), ['message' => $question])
+            ->assertOk()->assertJsonPath('reply_source', 'local');
+        $this->getJson(route('chat.history'))->assertOk()
+            ->assertJsonCount(2, 'messages')->assertJsonPath('messages.0.message', $question);
+        $this->assertDatabaseHas('chat_messages', [
+            'user_id' => $customer->id, 'sender' => 'user', 'message' => $question,
+        ]);
     }
 
     public function test_tomato_query_returns_tomato_without_fish_results(): void
