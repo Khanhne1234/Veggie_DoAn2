@@ -62,9 +62,14 @@ function setup() {
     const paymentAddress = new Element();
     const pending = [];
     const pendingOffers = [];
+    const windowHandlers = {};
     let interval;
     ids.list_address.value = '1';
     ids.list_address.selectedOptions = [{ dataset: { needsReview: '0' } }];
+    ids.list_address.options = [];
+    ids.list_address.querySelector = () => null;
+    ids.list_address.add = option => ids.list_address.options.push(option);
+    ids.list_address.dispatchEvent = event => ids.list_address.handlers[event.type](event);
 
     const document = {
         getElementById: id => ids[id],
@@ -78,7 +83,7 @@ function setup() {
             throw new Error(`Unexpected selector: ${selector}`);
         },
     };
-    const window = { jQuery: () => ({ data() {} }), addEventListener() {}, setInterval(callback) { interval = callback; } };
+    const window = { jQuery: () => ({ data() {} }), addEventListener(name, handler) { windowHandlers[name] = handler; }, setInterval(callback) { interval = callback; } };
     const fetch = (url, options) => new Promise(resolve => {
         if (url === '/checkout/discount-offers') {
             pendingOffers.push({ resolve });
@@ -86,8 +91,10 @@ function setup() {
         }
         pending.push({ payload: JSON.parse(options.body), resolve });
     });
-    vm.runInNewContext(script, { document, window, fetch, Number, AbortController, setTimeout, clearTimeout });
-    return { ids, offer, total, paymentForm, pending, pendingOffers, window, poll: () => interval(), offers: () => offers, details: () => details };
+    class Option { constructor(label, value) { this.textContent = label; this.value = value; this.dataset = {}; } }
+    class Event { constructor(type) { this.type = type; } }
+    vm.runInNewContext(script, { document, window, fetch, Number, AbortController, setTimeout, clearTimeout, Option, Event });
+    return { ids, offer, total, paymentForm, paymentAddress, pending, pendingOffers, window, windowHandlers, poll: () => interval(), offers: () => offers, details: () => details };
 }
 
 async function resolveQuote(request, { total, discount }) {
@@ -139,21 +146,72 @@ test('editing a code invalidates the displayed total and clearing it recalculate
     assert.equal(state.ids['submitted-discount-code'].value, '');
 });
 
-test('a late discounted response cannot overwrite the newer undiscounted quote', async () => {
+test('a newer quote waits for the earlier request and ignores its displayed result', async () => {
     const state = setup();
     await resolveQuote(state.pending.shift(), { total: 85000, discount: 0 });
     state.offer.trigger('click');
     const oldRequest = state.pending.shift();
     state.ids['discount-code'].value = '';
     state.ids['discount-code'].trigger('input');
-    const newRequest = state.pending.shift();
-
-    await resolveQuote(newRequest, { total: 85000, discount: 0 });
+    assert.equal(state.pending.length, 0);
     await resolveQuote(oldRequest, { total: 78000, discount: 7000 });
+    assert.equal(state.total.textContent, '—');
+    const newRequest = state.pending.shift();
+    await resolveQuote(newRequest, { total: 85000, discount: 0 });
     assert.equal(state.total.textContent, '85.000 đ');
     assert.equal(state.ids['discount-amount'].textContent, '0 đ');
     assert.equal(state.ids['submitted-discount-code'].value, '');
     assert.equal(state.window.checkoutQuoteReady, true);
+});
+
+test('changing addresses serializes quotes and keeps the newest fee and discount', async () => {
+    const state = setup();
+    await resolveQuote(state.pending.shift(), { total: 85000, discount: 0 });
+    state.offer.trigger('click');
+    await resolveQuote(state.pending.shift(), { total: 78000, discount: 7000 });
+
+    state.ids.list_address.value = '2';
+    state.ids.list_address.trigger('change');
+    const oldRequest = state.pending.shift();
+    state.ids.list_address.value = '3';
+    state.ids.list_address.trigger('change');
+    assert.equal(state.pending.length, 0);
+    assert.equal(state.ids['shipping-fee'].textContent, 'Đang tính...');
+    assert.equal(state.paymentForm.trigger('submit').defaultPrevented, true);
+
+    await resolveQuote(oldRequest, { total: 88000, discount: 7000 });
+    assert.equal(state.total.textContent, '—');
+    const newRequest = state.pending.shift();
+    assert.equal(newRequest.payload.discount_code, 'SAVE10');
+    newRequest.resolve({ ok: true, json: async () => ({ shipping_fee: 35000, discount_amount: 7000, total: 98000 }) });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(state.ids['shipping-fee'].textContent, '35.000 đ');
+    assert.equal(state.total.textContent, '98.000 đ');
+    assert.equal(state.paymentAddress.value, '3');
+    assert.equal(state.window.checkoutQuoteReady, true);
+});
+
+test('failed address quote clears the loading state and prevents placing an order', async () => {
+    const state = setup();
+    state.pending.shift().resolve({ ok: false, json: async () => ({ message: 'Vui lòng xác nhận địa chỉ.' }) });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(state.ids['shipping-fee'].textContent, '—');
+    assert.match(state.ids['quote-message'].textContent, /xác nhận địa chỉ/);
+    assert.equal(state.window.checkoutQuoteReady, false);
+    assert.equal(state.paymentForm.trigger('submit').defaultPrevented, true);
+});
+
+test('a newly saved address is selected and quoted without reloading', async () => {
+    const state = setup();
+    await resolveQuote(state.pending.shift(), { total: 85000, discount: 0 });
+    state.windowHandlers['checkout:address-added']({ detail: { id: 7, full_name: 'Nguyen A', city: 'Hà Nội' } });
+
+    assert.equal(state.ids.list_address.value, '7');
+    assert.equal(state.ids.list_address.options[0].textContent, 'Nguyen A - Hà Nội');
+    const request = state.pending.shift();
+    assert.equal(request.payload.address_id, '7');
+    await resolveQuote(request, { total: 105000, discount: 0 });
+    assert.equal(state.total.textContent, '105.000 đ');
 });
 
 test('a typed code is sent only when the user applies it', async () => {
@@ -185,7 +243,9 @@ test('updated offers keep the typed code and open state, and new offers can be s
     state.offers()[0].trigger('click');
     assert.equal(state.ids['discount-code'].value, 'NEW20');
     assert.equal(state.details().open, false);
-    assert.equal(state.pending.shift().payload.discount_code, 'NEW20');
+    const request = state.pending.shift();
+    assert.equal(request.payload.discount_code, 'NEW20');
+    await resolveQuote(request, { total: 78000, discount: 7000 });
 });
 
 test('an applied offer removed by the shop is revalidated without clearing the code', async () => {
@@ -201,5 +261,7 @@ test('an applied offer removed by the shop is revalidated without clearing the c
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(state.ids['discount-code'].value, 'SAVE10');
     assert.equal(state.window.checkoutQuoteReady, false);
-    assert.equal(state.pending.shift().payload.discount_code, 'SAVE10');
+    const request = state.pending.shift();
+    assert.equal(request.payload.discount_code, 'SAVE10');
+    await resolveQuote(request, { total: 78000, discount: 7000 });
 });

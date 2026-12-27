@@ -695,6 +695,7 @@ $(document).ready(function () {
             type: "GET",
             data: { address_id: addressId },
             success: function (response) {
+                if (String($("#list_address").val()) !== String(addressId)) return;
                 if (response.success) {
                     $('.ltn__checkout-single-content-info input[name="full_name"]').val(
                         response.address.full_name,
@@ -708,6 +709,7 @@ $(document).ready(function () {
                 }
             },
             error: function (xhr, status, error) {
+                if (String($("#list_address").val()) !== String(addressId)) return;
                 alert("Lỗi khi tải địa chỉ: " + error);
             },
         });
@@ -725,7 +727,7 @@ $(document).ready(function () {
             $('input[name="payment_method"]:checked').length > 0;
 
         warningMessage.toggleClass("d-none", hasSelection);
-        orderButton.prop("disabled", !hasSelection);
+        orderButton.prop("disabled", !hasSelection || !window.checkoutQuoteReady);
 
         if ($("#payment_paypal").is(":checked")) {
             $("#paypal-button-container").show();

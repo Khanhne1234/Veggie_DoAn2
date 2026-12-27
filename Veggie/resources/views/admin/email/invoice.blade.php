@@ -19,7 +19,7 @@
         <p>Cảm ơn bạn đã đặt hàng tại <strong>Veggie Shop</strong>. Dưới đây là chi tiết hóa đơn của bạn.</p>
 
         <h2 style="text-align: center; background: #28a745; color: #fff; padding: 10px; border-radius: 5px;">Hóa đơn mua hàng</h2>
-        <p style="text-align: right; font-size: 14px; color: #777;">Ngày tạo: {{ $order->created_at->format('d/m/Y H:i') }}</p>
+        <p style="text-align: right; font-size: 14px; color: #777;">Ngày tạo: {{ $order->created_at->copy()->timezone(config('app.display_timezone'))->format('d/m/Y H:i') }}</p>
 
         <table style="width: 100%; margin-bottom: 20px;">
             <tr>

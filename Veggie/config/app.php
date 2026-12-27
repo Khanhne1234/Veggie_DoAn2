@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Keep timestamps in UTC and present order dates in Vietnam time.
+    'display_timezone' => 'Asia/Ho_Chi_Minh',
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

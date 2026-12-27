@@ -8,6 +8,7 @@
     const legacyNotice = document.getElementById('legacy-address-notice');
     const legacyLink = document.getElementById('legacy-address-review');
     let quoteSequence = 0;
+    let quotePending = null;
     const checkoutItems = document.querySelector('.checkout-summary__items');
     const money = value => Number(value).toLocaleString('vi-VN') + ' đ';
     const signature = items => JSON.stringify(items.map(item => [String(item.product_id), Number(item.quantity), Number(item.price)])
@@ -16,25 +17,44 @@
         product_id: item.dataset.checkoutProduct, quantity: item.dataset.quantity, price: item.dataset.price,
     })));
     let lastAvailability = true;
-    window.checkoutQuoteReady = false;
+    function setQuoteReady(ready) {
+        window.checkoutQuoteReady = ready;
+        const orderButton = document.getElementById('order_button_cash');
+        if (orderButton) orderButton.disabled = !ready || !document.querySelector('input[name="payment_method"]:checked');
+    }
+    setQuoteReady(false);
     async function quote() {
         const sequence = ++quoteSequence;
-        window.checkoutQuoteReady = false;
+        setQuoteReady(false);
         submittedCode.value = '';
         message.textContent = 'Đang cập nhật tổng tiền...';
-        document.getElementById('shipping-fee').textContent = '—';
+        document.getElementById('shipping-fee').textContent = 'Đang tính...';
+        const shippingLabel = document.getElementById('shipping-label');
+        if (shippingLabel) shippingLabel.textContent = 'Phí vận chuyển';
         document.getElementById('discount-amount').textContent = '—';
         document.querySelector('.totalPrice_Checkout').textContent = '—';
-        if (!address.value) { message.textContent = 'Vui lòng chọn địa chỉ giao hàng.'; return; }
+        if (!address.value) {
+            document.getElementById('shipping-fee').textContent = '—';
+            message.textContent = 'Vui lòng chọn địa chỉ giao hàng.';
+            return;
+        }
+        if (quotePending) await quotePending;
+        if (sequence !== quoteSequence) return;
+        let releaseQuote;
+        quotePending = new Promise(resolve => { releaseQuote = resolve; });
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 10000);
         try {
             const response = await fetch('/checkout/quote', {
                 method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': token },
                 body: JSON.stringify({ address_id: address.value, discount_code: code.value.trim() }),
+                signal: controller.signal,
             });
             const data = await response.json();
             if (sequence !== quoteSequence) return;
             if (!response.ok) throw new Error(data.message || 'Không thể tính tổng tiền.');
             document.getElementById('shipping-fee').textContent = money(data.shipping_fee);
+            if (shippingLabel && data.shipping_zone_label) shippingLabel.textContent = 'Phí vận chuyển (' + data.shipping_zone_label + ')';
             document.getElementById('discount-amount').textContent = data.discount_amount > 0
                 ? '-' + money(data.discount_amount)
                 : money(0);
@@ -44,9 +64,18 @@
             window.jQuery(total).data('total-vnd', data.total);
             submittedCode.value = code.value.trim();
             message.textContent = data.message || (submittedCode.value ? 'Đã áp dụng mã ' + submittedCode.value.toUpperCase() + '.' : '');
-            window.checkoutQuoteReady = true;
+            setQuoteReady(true);
         } catch (exception) {
-            if (sequence === quoteSequence) message.textContent = exception.message || 'Không thể tính tổng tiền. Vui lòng thử lại.';
+            if (sequence === quoteSequence) {
+                document.getElementById('shipping-fee').textContent = '—';
+                message.textContent = exception.name === 'AbortError' || exception.name === 'TypeError'
+                    ? 'Không thể kết nối để tính phí giao hàng. Vui lòng thử lại.'
+                    : exception.message || 'Không thể tính tổng tiền. Vui lòng thử lại.';
+            }
+        } finally {
+            clearTimeout(timeout);
+            quotePending = null;
+            releaseQuote();
         }
     }
     window.addEventListener('cart:live-update', event => {
@@ -60,7 +89,7 @@
 
         // Do not silently accept a changed amount for an in-progress payment.
         ++quoteSequence;
-        window.checkoutQuoteReady = false;
+        setQuoteReady(false);
         submittedCode.value = '';
         document.getElementById('shipping-fee').textContent = '—';
         document.getElementById('discount-amount').textContent = '—';
@@ -90,6 +119,17 @@
         document.querySelector('.ltn__checkout-payment-method input[name="address_id"]').value = address.value;
         quote();
     });
+    window.addEventListener('checkout:address-added', event => {
+        const added = event.detail;
+        if (!added?.id) return;
+        const placeholder = address.querySelector('option[value=""]');
+        if (placeholder) placeholder.remove();
+        const option = new Option(added.full_name + ' - ' + added.city, added.id);
+        option.dataset.needsReview = '0';
+        address.add(option);
+        address.value = String(added.id);
+        address.dispatchEvent(new Event('change', { bubbles: true }));
+    });
     document.getElementById('apply-discount').addEventListener('click', quote);
     code.addEventListener('input', () => {
         if (!code.value.trim()) {
@@ -97,7 +137,7 @@
             return;
         }
         ++quoteSequence;
-        window.checkoutQuoteReady = false;
+        setQuoteReady(false);
         submittedCode.value = '';
         document.getElementById('discount-amount').textContent = '—';
         document.querySelector('.totalPrice_Checkout').textContent = '—';

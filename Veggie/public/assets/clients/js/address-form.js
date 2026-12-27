@@ -110,7 +110,16 @@
                     const firstError = Object.values(result.errors || {}).flat()[0];
                     throw new Error(firstError || result.message || 'Không thể lưu địa chỉ.');
                 }
-                window.location.assign(result.redirect_url || window.location.href);
+                if (form.id === 'new-checkout-address' && result.address) {
+                    window.dispatchEvent(new CustomEvent('checkout:address-added', { detail: result.address }));
+                    form.reset();
+                    form.hidden = true;
+                    submit.disabled = false;
+                    submit.textContent = originalLabel;
+                    loadProvinces();
+                } else {
+                    window.location.assign(result.redirect_url || window.location.href);
+                }
             } catch (error) {
                 addressError.textContent = error.message || 'Không thể lưu địa chỉ. Vui lòng thử lại.';
                 submit.disabled = false;

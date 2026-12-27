@@ -43,7 +43,7 @@
                                     $addressNeedsReview = $defaultAddress && (!$defaultAddress->location_version || !$defaultAddress->province_code || !$defaultAddress->ward_code || ($defaultAddress->location_version === 'v1' && !$defaultAddress->district_code));
                                 @endphp
                                 <div id="legacy-address-notice" class="alert alert-warning mt-3 mb-0" role="status" @unless($addressNeedsReview) hidden @endunless>
-                                    Địa chỉ này chưa có đầy đủ mã địa phương. Bạn vẫn có thể sử dụng hoặc
+                                    Địa chỉ này chưa có đầy đủ mã địa phương. Vui lòng
                                     <a id="legacy-address-review" href="{{ $defaultAddress ? route('account', ['return_to' => 'checkout', 'edit_address_id' => $defaultAddress->id]) : route('account', ['return_to' => 'checkout']) }}">bổ sung và xác nhận địa chỉ</a>.
                                 </div>
                             </div>
@@ -172,12 +172,12 @@
 
                             <div class="checkout-summary__amounts">
                                 <div><span>Tạm tính</span><span id="checkout-subtotal">{{ number_format($totalPrice, 0, ',', '.') }} đ</span></div>
-                                <div><span>Phí vận chuyển</span><span id="shipping-fee">{{ number_format(15000, 0, ',', '.') }} đ</span></div>
+                                <div><span id="shipping-label">Phí vận chuyển</span><span id="shipping-fee">—</span></div>
                                 <div><span>Giảm giá</span><span id="discount-amount">0 đ</span></div>
                             </div>
                             <div class="checkout-summary__total">
                                 <span>Tổng tiền</span>
-                                <strong class="totalPrice_Checkout" data-total-vnd="{{ $totalPrice + 15000 }}">{{ number_format($totalPrice + 15000, 0, ',', '.') }} đ</strong>
+                                <strong class="totalPrice_Checkout">—</strong>
                             </div>
                         </div>
                     </div>

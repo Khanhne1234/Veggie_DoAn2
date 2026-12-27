@@ -114,7 +114,7 @@ class CheckoutQuoteTest extends TestCase
         $product = $this->createInventoryProduct(5, 20000);
         $this->putInventoryCart($product, 2, $customer);
         $discount = $this->discount($customer->id);
-        config(['shipping.default_fee' => 15000, 'shipping.city_fees' => []]);
+        config(['shipping.default_fee' => 15000]);
 
         $this->actingAs($customer)->postJson('/checkout/quote', [
             'address_id' => $address->id, 'discount_code' => 'save10',
@@ -255,7 +255,7 @@ class CheckoutQuoteTest extends TestCase
         $product = $this->createInventoryProduct(5, 20000);
         $this->putInventoryCart($product, 2, $customer);
         $discount = $this->discount($customer->id);
-        config(['shipping.default_fee' => 15000, 'shipping.city_fees' => []]);
+        config(['shipping.default_fee' => 15000]);
 
         $this->actingAs($customer)->postJson('/checkout/quote', [
             'address_id' => $address->id, 'discount_code' => 'SAVE10',
@@ -282,7 +282,7 @@ class CheckoutQuoteTest extends TestCase
         $address = $this->createInventoryAddress($customer);
         $product = $this->createInventoryProduct();
         $this->putInventoryCart($product, 1, $customer);
-        config(['shipping.default_fee' => 15000, 'shipping.city_fees' => []]);
+        config(['shipping.default_fee' => 15000]);
 
         $this->actingAs($customer)->postJson('/checkout/quote', ['address_id' => $address->id])->assertOk();
         config(['shipping.default_fee' => 25000]);
@@ -307,6 +307,64 @@ class CheckoutQuoteTest extends TestCase
             'address_id' => $otherAddress->id,
             'payment_method' => 'cash',
         ])->assertSessionHasErrors('quote');
+
+        $this->assertDatabaseCount('orders', 0);
+        $this->assertInventoryCartQuantity($product, 1, $customer);
+    }
+
+    public function test_shipping_quotes_change_with_address_and_order_keeps_quoted_fee(): void
+    {
+        config(['shipping.default_fee' => 15000, 'shipping.near_fee' => 25000, 'shipping.far_fee' => 35000]);
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $this->putInventoryCart($this->createInventoryProduct(5, 200000), 1, $customer);
+        $discount = $this->discount($customer->id);
+        $discount->update(['value' => 20000]);
+        $this->actingAs($customer);
+
+        foreach ([
+            ['v2', '79', null, 15000, 'Cùng tỉnh/thành', 195000],
+            ['v2', '75', null, 25000, 'Tỉnh lân cận', 205000],
+            ['v2', '1', null, 35000, 'Tỉnh xa', 215000],
+            ['v1', '79', '1', 15000, 'Cùng tỉnh/thành', 195000],
+            ['v1', '74', '1', 25000, 'Tỉnh lân cận', 205000],
+            ['v1', '1', '1', 35000, 'Tỉnh xa', 215000],
+        ] as [$version, $province, $district, $fee, $label, $total]) {
+            $address->update(['location_version' => $version, 'province_code' => $province, 'district_code' => $district]);
+            $this->postJson('/checkout/quote', ['address_id' => $address->id, 'discount_code' => 'SAVE10'])
+                ->assertOk()->assertJsonPath('shipping_fee', $fee)->assertJsonPath('shipping_zone_label', $label)
+                ->assertJsonPath('discount_amount', 20000)->assertJsonPath('total', $total);
+        }
+
+        $this->post('/checkout', ['address_id' => $address->id, 'payment_method' => 'cash', 'discount_code' => 'SAVE10'])
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('orders', [
+            'user_id' => $customer->id, 'shipping_fee' => 35000, 'discount_amount' => 20000, 'total_price' => 215000,
+        ]);
+        config(['shipping.far_fee' => 50000]);
+        $this->assertDatabaseHas('orders', ['user_id' => $customer->id, 'shipping_fee' => 35000]);
+    }
+
+    public function test_incomplete_or_unknown_location_cannot_be_quoted_or_ordered(): void
+    {
+        $customer = $this->createInventoryCustomer();
+        $address = $this->createInventoryAddress($customer);
+        $product = $this->createInventoryProduct();
+        $this->putInventoryCart($product, 1, $customer);
+        $this->actingAs($customer);
+
+        foreach ([
+            ['location_version' => null, 'province_code' => null, 'ward_code' => null],
+            ['location_version' => 'v1', 'province_code' => '79', 'district_code' => null, 'ward_code' => '1'],
+            ['location_version' => 'v2', 'province_code' => '99999', 'ward_code' => '1'],
+            ['location_version' => 'unknown', 'province_code' => '79', 'ward_code' => '1'],
+        ] as $invalid) {
+            $address->update($invalid);
+            $this->postJson('/checkout/quote', ['address_id' => $address->id])
+                ->assertUnprocessable()->assertJsonValidationErrors('address_id');
+            $this->post('/checkout', ['address_id' => $address->id, 'payment_method' => 'cash'])
+                ->assertSessionHasErrors('address_id');
+        }
 
         $this->assertDatabaseCount('orders', 0);
         $this->assertInventoryCartQuantity($product, 1, $customer);

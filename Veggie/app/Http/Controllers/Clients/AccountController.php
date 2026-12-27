@@ -123,6 +123,7 @@ class AccountController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Địa chỉ đã được thêm thành công.',
+            'address' => $address->only(['id', 'full_name', 'city']),
             'redirect_url' => $request->input('return_to') === 'checkout'
                 ? route('checkout', ['address_id' => $address->id])
                 : null,

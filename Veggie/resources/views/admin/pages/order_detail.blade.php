@@ -44,7 +44,7 @@
                                     <div class="  invoice-header">
                                         <h1>
                                             <i class="fa fa-globe"></i> Hóa đơn.
-                                            <small class="pull-right">Ngày tạo: {{ $order->created_at }}</small>
+                                            <small class="pull-right">Ngày tạo: {{ $order->created_at->copy()->timezone(config('app.display_timezone'))->format('d/m/Y H:i:s') }}</small>
                                         </h1>
                                     </div>
                                     <!-- /.col -->

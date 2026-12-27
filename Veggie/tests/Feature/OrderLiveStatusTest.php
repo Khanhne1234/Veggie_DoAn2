@@ -86,7 +86,7 @@ class OrderLiveStatusTest extends TestCase
             ->assertOk()->assertJsonCount(1, 'orders')
             ->assertJsonPath('orders.0.id', $order->id)
             ->assertJsonPath('orders.0.status', 'pending')
-            ->assertJsonPath('orders.0.date', $order->created_at->format('d/m/Y'))
+            ->assertJsonPath('orders.0.date', $order->created_at->copy()->timezone('Asia/Ho_Chi_Minh')->format('d/m/Y'))
             ->assertJsonPath('orders.0.total', '10.000 VNĐ')
             ->assertJsonPath('orders.0.detail_url', route('orders.show', $order->id))
             ->assertJsonMissing(['id' => $otherOrder->id])

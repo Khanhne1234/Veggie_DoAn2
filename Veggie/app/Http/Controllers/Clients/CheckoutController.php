@@ -86,7 +86,8 @@ class CheckoutController extends Controller
             ? app(DiscountCodeService::class)->validateCode($request->input('discount_code'), $subtotal)
             : null;
         $discountAmount = $discount ? $discount->discountAmount($subtotal) : 0;
-        $shippingFee = $this->shippingFee($address);
+        $shipping = $this->shippingDetails($address);
+        $shippingFee = $shipping['fee'];
 
         $request->session()->put('checkout_quote', $this->quoteFingerprint(
             $items, $address, $discount?->code, $subtotal, $discountAmount, $shippingFee
@@ -95,6 +96,7 @@ class CheckoutController extends Controller
         return response()->json([
             'subtotal' => $subtotal,
             'shipping_fee' => $shippingFee,
+            'shipping_zone_label' => $shipping['label'],
             'discount_amount' => $discountAmount,
             'total' => $subtotal - $discountAmount + $shippingFee,
             'paypal_sandbox_rate' => $this->paypalSandboxRate(),
@@ -113,7 +115,40 @@ class CheckoutController extends Controller
 
     private function shippingFee(ShippingAddress $address): float
     {
-        return (float) (config('shipping.city_fees')[$address->city] ?? config('shipping.default_fee', 15000));
+        return $this->shippingDetails($address)['fee'];
+    }
+
+    private function shippingDetails(ShippingAddress $address): array
+    {
+        $version = $address->location_version;
+        $zones = config('shipping.provinces.' . $version, []);
+        $code = (string) $address->province_code;
+
+        if (!$version || !$code || !$address->ward_code || ($version === 'v1' && !$address->district_code)) {
+            throw ValidationException::withMessages([
+                'address_id' => 'Vui lòng bổ sung và xác nhận địa chỉ giao hàng trước khi tính phí.',
+            ]);
+        }
+
+        $options = [
+            'local' => ['default_fee', 'Cùng tỉnh/thành'],
+            'near' => ['near_fee', 'Tỉnh lân cận'],
+            'far' => ['far_fee', 'Tỉnh xa'],
+        ];
+        foreach ($options as $zone => [$feeKey, $label]) {
+            if (in_array($code, $zones[$zone] ?? [], true)) {
+                $fee = config('shipping.' . $feeKey);
+                if (!is_numeric($fee) || !is_finite((float) $fee) || (float) $fee < 0) {
+                    throw new \RuntimeException('Invalid shipping fee configuration.');
+                }
+
+                return ['fee' => (float) $fee, 'label' => $label];
+            }
+        }
+
+        throw ValidationException::withMessages([
+            'address_id' => 'Không xác định được khu vực giao hàng. Vui lòng bổ sung và xác nhận địa chỉ.',
+        ]);
     }
 
     private function quoteFingerprint(Collection $items, ShippingAddress $address, ?string $discountCode, $subtotal, $discountAmount, $shippingFee, ?int $userId = null): string

@@ -47,7 +47,13 @@ trait BuildsInventoryFixtures
             'full_name' => $user->name,
             'phone' => '0900000000',
             'address' => '123 Đường kiểm thử',
-            'city' => 'Hà Nội',
+            'city' => 'Thành phố Hồ Chí Minh',
+            'location_version' => 'v2',
+            'province_code' => '79',
+            'province_name' => 'Thành phố Hồ Chí Minh',
+            'ward_code' => '26734',
+            'ward_name' => 'Phường kiểm thử',
+            'street_address' => '123 Đường kiểm thử',
             'default' => true,
         ]);
     }

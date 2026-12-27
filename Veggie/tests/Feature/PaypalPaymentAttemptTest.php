@@ -17,7 +17,7 @@ class PaypalPaymentAttemptTest extends TestCase
     {
         config(['services.paypal.mode' => 'sandbox', 'services.paypal.base_url' => 'https://api-m.sandbox.paypal.com',
             'services.paypal.client_id' => 'sandbox-id', 'services.paypal.client_secret' => 'sandbox-secret',
-            'shipping.default_fee' => 15000, 'shipping.city_fees' => []]);
+            'shipping.default_fee' => 15000]);
         $user = $this->createInventoryCustomer();
         $address = $this->createInventoryAddress($user);
         $product = $this->createInventoryProduct(5, 31000);
@@ -31,6 +31,47 @@ class PaypalPaymentAttemptTest extends TestCase
         return ['status' => 'COMPLETED', 'purchase_units' => [['payments' => ['captures' => [[
             'id' => 'CAPTURE-123', 'status' => 'COMPLETED', 'amount' => ['currency_code' => 'USD', 'value' => '2.00'],
         ]]]]]];
+    }
+
+    public function test_paypal_far_zone_amount_and_order_include_shipping(): void
+    {
+        [$user, $address] = $this->setupCheckout();
+        config(['shipping.far_fee' => 35000, 'services.paypal.sandbox_vnd_per_usd' => 23000]);
+        $address->update(['province_code' => '1', 'city' => 'Hà Nội', 'province_name' => 'Hà Nội']);
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/v1/oauth2/token')) return Http::response(['access_token' => 'test']);
+            if (str_ends_with($request->url(), '/v2/checkout/orders')) return Http::response(['id' => 'ORDER-123'], 201);
+            if (str_ends_with($request->url(), '/capture')) {
+                $details = $this->completedDetails();
+                $details['purchase_units'][0]['payments']['captures'][0]['amount']['value'] = '2.87';
+                return Http::response($details, 201);
+            }
+            return Http::response(['status' => 'APPROVED']);
+        });
+
+        $this->postJson('/checkout/quote', ['address_id' => $address->id])
+            ->assertOk()->assertJsonPath('shipping_fee', 35000)->assertJsonPath('total', 66000)
+            ->assertJsonPath('paypal_sandbox_usd', '2.87');
+        $id = $this->postJson('/checkout/paypal/prepare', ['address_id' => $address->id])->assertOk()->json('attempt_id');
+        Http::assertSent(fn ($request) => str_ends_with($request->url(), '/v2/checkout/orders')
+            && data_get($request->data(), 'purchase_units.0.amount.value') === '2.87');
+        $this->postJson('/checkout/paypal', ['attempt_id' => $id])->assertOk()->assertJsonPath('success', true);
+        $this->assertDatabaseHas('orders', ['user_id' => $user->id, 'shipping_fee' => 35000, 'total_price' => 66000]);
+    }
+
+    public function test_paypal_rechecks_shipping_fee_before_capture(): void
+    {
+        [$user, $address] = $this->setupCheckout();
+        Http::fake(function ($request) {
+            if (str_ends_with($request->url(), '/v1/oauth2/token')) return Http::response(['access_token' => 'test']);
+            if (str_ends_with($request->url(), '/v2/checkout/orders')) return Http::response(['id' => 'ORDER-123'], 201);
+            return Http::response(['status' => 'APPROVED']);
+        });
+        $id = $this->postJson('/checkout/paypal/prepare', ['address_id' => $address->id])->assertOk()->json('attempt_id');
+        config(['shipping.default_fee' => 25000]);
+        $this->postJson('/checkout/paypal', ['attempt_id' => $id])->assertUnprocessable()->assertJsonValidationErrors('payment');
+        Http::assertNotSent(fn ($request) => str_ends_with($request->url(), '/capture'));
+        $this->assertDatabaseCount('orders', 0);
     }
 
     public function test_paypal_order_uses_quoted_discount_and_consumes_one_use(): void

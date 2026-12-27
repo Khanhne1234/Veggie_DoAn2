@@ -45,6 +45,9 @@ class CheckoutAddressReturnTest extends TestCase
         ])->assertOk()->assertJsonPath('success', true);
 
         $address = ShippingAddress::where('user_id', $customer->id)->latest('id')->firstOrFail();
+        $response->assertJsonPath('address.id', $address->id)
+            ->assertJsonPath('address.full_name', 'Nguyen Van A')
+            ->assertJsonPath('address.city', 'Hà Nội');
         $this->assertSame(route('checkout', ['address_id' => $address->id]), $response->json('redirect_url'));
 
         $this->get($response->json('redirect_url'))
@@ -67,10 +70,11 @@ class CheckoutAddressReturnTest extends TestCase
             ->assertJsonPath('redirect_url', null);
     }
 
-    public function test_checkout_offers_to_review_legacy_address_without_blocking_it(): void
+    public function test_checkout_prompts_customer_to_confirm_legacy_address(): void
     {
         $customer = $this->createInventoryCustomer();
         $legacy = $this->createInventoryAddress($customer);
+        $legacy->update(['location_version' => null, 'province_code' => null, 'ward_code' => null]);
         $this->putInventoryCart($this->createInventoryProduct(), 1, $customer);
         $structured = ShippingAddress::create([
             'user_id' => $customer->id,
@@ -90,7 +94,7 @@ class CheckoutAddressReturnTest extends TestCase
             ->assertSee('data-needs-review="1"', false)
             ->assertSee('data-needs-review="0"', false)
             ->assertSee(route('account', ['return_to' => 'checkout', 'edit_address_id' => $legacy->id]))
-            ->assertSee('Bạn vẫn có thể sử dụng hoặc');
+            ->assertSee('Địa chỉ này chưa có đầy đủ mã địa phương. Vui lòng');
         $this->assertDoesNotMatchRegularExpression('/id="legacy-address-notice"[^>]*\shidden\s*>/', $legacyResponse->getContent());
 
         $structuredResponse = $this->get(route('checkout', ['address_id' => $structured->id]))->assertOk();

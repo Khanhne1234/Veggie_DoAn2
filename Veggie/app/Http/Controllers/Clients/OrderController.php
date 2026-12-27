@@ -40,7 +40,7 @@ class OrderController extends Controller
             ->map(fn ($order) => [
                 'id' => $order->id,
                 'status' => $order->status,
-                'date' => $order->created_at?->format('d/m/Y') ?? '',
+                'date' => $order->created_at?->copy()->timezone(config('app.display_timezone'))->format('d/m/Y') ?? '',
                 'total' => number_format($order->total_price, 0, ',', '.').' VNĐ',
                 'detail_url' => route('orders.show', $order->id),
             ]);

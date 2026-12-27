@@ -41,7 +41,7 @@ test('checkout shows changed cart and invalidates the previous quote', async () 
         paypal_sandbox_usd: '1.09', paypal_sandbox_rate: 23000,
     }) });
     const source = fs.readFileSync(path.join(__dirname, '../../public/assets/clients/js/checkout-address.js'), 'utf8');
-    vm.runInNewContext(source, { document, window, fetch, Intl, Number, JSON });
+    vm.runInNewContext(source, { document, window, fetch, Intl, Number, JSON, AbortController, setTimeout, clearTimeout });
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(window.checkoutQuoteReady, true);
 

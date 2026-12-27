@@ -290,7 +290,7 @@
                                                 <span class="status-badge status-badge--success">Hoàn thành</span>
                                             @endif
                                         </td>
-                                        <td>{{ $order->created_at->format('d/m/Y H:i') }}</td>
+                                        <td>{{ $order->created_at->copy()->timezone(config('app.display_timezone'))->format('d/m/Y H:i') }}</td>
                                         <td class="text-right">
                                             <a href="{{ route('admin.order_detail', ['id' => $order->id]) }}"
                                                 class="dashboard-action" target="_blank" rel="noopener"

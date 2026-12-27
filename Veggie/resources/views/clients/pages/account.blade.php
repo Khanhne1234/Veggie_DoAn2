@@ -60,7 +60,7 @@
                                                             @foreach ($orders as $order)
                                                                 <tr data-order-row-id="{{ $order->id }}">
                                                                     <td>#{{ $order->id }} </td>
-                                                                    <td>{{ $order->created_at->format('d/m/Y') }}</td>
+                                                                    <td>{{ $order->created_at->copy()->timezone(config('app.display_timezone'))->format('d/m/Y') }}</td>
                                                                     <td data-order-status-id="{{ $order->id }}">
                                                                         @if ($order->status == 'pending')
                                                                             <span class="badge bg-warning">Đang chờ xử

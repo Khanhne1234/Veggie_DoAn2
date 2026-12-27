@@ -25,7 +25,7 @@
             <div class="order-detail-card">
                 <div class="order-detail-header">
                     <h3>Chi tiết đơn hàng #{{ $order->id }}</h3>
-                    <p class="order-detail-date">Ngày đặt: {{ $order->created_at->format('d/m/Y') }}</p>
+                    <p class="order-detail-date">Ngày đặt: {{ $order->created_at->copy()->timezone(config('app.display_timezone'))->format('d/m/Y') }}</p>
                 </div>
 
                 <div class="order-summary-grid">
